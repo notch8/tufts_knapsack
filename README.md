@@ -224,6 +224,30 @@ https://admin-hyku-knapsack.localhost.direct/
 sc sh
 ```
 
+### Running without Fedora
+
+Tufts is a Never Fedora app: Hyrax stores everything in Postgres through Valkyrie, and no `fcrepo`
+container starts. `docker-compose.yml` sets this for every app service (web, worker, check_volumes and
+initialize_app):
+
+| Setting | Value | Effect |
+|---|---|---|
+| `HYRAX_SKIP_WINGS` | `true` | Turns Wings off. This is the setting Hyrax reads. |
+| `DISABLE_WINGS` | `true` | Read only by Hyku's spec helper; set to match. |
+| `HYRAX_SKIP_FREYJA` | `false` | Hyrax still loads the Freyja library; with Wings off, Hyku uses the plain Postgres adapter, not Freyja. |
+| `HYRAX_SKIP_FRIGG` | `true` | Hyrax does not load Frigg, its Fedora-backed file storage. |
+| `VALKYRIE_TRANSITION` | `false` | Turns off Freyja's migrate-on-save. It has no other effect with Wings off. |
+
+These match Hyku's own `hyrax-webapp/docker-compose.override-nofcrepo4.yml`.
+
+The settings live in the base file, not an override, because CI runs a bare `docker compose` that reads
+only `docker-compose.yml`. Local development, CI and the specs therefore run the same configuration.
+
+"Wings off" means no Fedora and no ActiveFedora storage. It does not remove the `Wings` constant: Hyrax
+still defines it, and code that branches on `Object.const_defined?("Wings")` takes the Fedora path for
+resources that never came from Fedora. Fix such a branch with an override; do not try to undefine the
+constant.
+
 ### Overrides
 
 Before overriding anything, please think hard (or ask the community) about whether what you are working on is a bug or feature that can apply to Hyku itself. If it is, please make a branch in your Hyku checkout (`./hyrax-webapp`) and do the work there. Read more about [working with Hyku branches in your Knapsack](https://github.com/samvera-labs/hyku_knapsack/wiki/Hyku-Branches).
