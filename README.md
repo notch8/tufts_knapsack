@@ -204,24 +204,67 @@ sc build    # Build your local image
 sc up       # Start the container stack
 ```
 
+`.env.development` holds your machine-specific settings and is gitignored, so it never leaves your
+checkout. Any `sc` command writes it from a template if it is missing. It is also where compose
+overrides belong: name every file you want in `COMPOSE_FILE` and `sc up` picks them up, with no `-f`
+flags to remember.
+
+```bash
+# .env.development
+COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml
+```
+
+Setting `COMPOSE_FILE` replaces the default list, so `docker-compose.yml` and the implicit
+`docker-compose.override.yml` have to be named explicitly if you want them.
+
 #### 4. Open the app in your browser
 
-Once running, visit:
+The app is at `https://admin-tufts-knapsack.localhost.direct/`, and a tenant at
+`https://{tenant}-tufts-knapsack.localhost.direct/`. The `tufts-knapsack` half is `APP_NAME`, which
+stack_car derives from the directory name.
 
-```
-https://admin-{$APP_NAME}.localhost.direct/
-```
+Always use that hostname, never `localhost:3000` or the container IP. Indexed thumbnail URLs are
+absolute and built from the tenant cname, so only the Traefik hostname resolves them.
 
-Example (for the Hyku Knapsack repo):
-
-```
-https://admin-hyku-knapsack.localhost.direct/
-```
+The `web` container runs the Rails server itself, so the app is up as soon as `sc up` finishes. Starting
+a second server inside it fails with `Address already in use - bind(2) for "0.0.0.0" port 3000`. To
+start the server by hand, use a compose override (below).
 
 #### 5. Open a shell in the container (if needed)
 
 ```bash
 sc sh
+```
+
+Inside the container the Knapsack root is `/app/samvera` and Hyku is `/app/samvera/hyrax-webapp`.
+`docker-compose.yml` bind-mounts `.:/app/samvera` and sets `BUNDLE_LOCAL__HYKU_KNAPSACK=/app/samvera`
+so the local Knapsack is used instead of the released gem.
+
+### Compose overrides
+
+`docker-compose.override.yml` is **local and personal**, gitignored, not committed, and no two
+developers' copies need to match. Name it in `COMPOSE_FILE` to use it. What people put there:
+
+```yaml
+services:
+  web: &override
+    command: sleep infinity
+    volumes:
+      - <your local gem checkouts>:/app/samvera/hyrax-webapp/gems
+  worker: *override
+```
+
+- **`command: sleep infinity`** brings the container up idle so the Rails server is started by hand.
+  Worth it because `docker restart` then does not kill your server and you control reloads; the cost
+  is that nothing serves until you start it. Omit it and the image's own `bin/web` runs.
+- **A gems volume** mounts wherever you keep local gem checkouts, so the bundle can point at gem source
+  you are editing (via `bundler.d/`, never the `Gemfile`). Only the container side
+  (`/app/samvera/hyrax-webapp/gems`) is fixed.
+
+With the server parked, start it with:
+
+```bash
+docker compose exec -d web bash -c "cd /app/samvera/hyrax-webapp && rm -f tmp/pids/server.pid && bundle exec rails server -b 0.0.0.0 -p 3000 >> log/dev-server.log 2>&1"
 ```
 
 ### Running without Fedora
@@ -253,6 +296,92 @@ constant.
 Tufts runs flexible metadata: `docker-compose.yml` sets `HYRAX_FLEXIBLE=true` in the same list, which
 overrides the `false` in `.env`. The app and the specs both run with it on, and work types take their
 fields from the tenant's metadata profile rather than from schema YAML.
+
+### Tests and lint
+
+The specs run in the `web` container, so they get the same settings as the app: no Fedora and flexible
+metadata on.
+
+The test database is separate from development and nothing creates it for you. Once, from `sc sh`:
+
+```bash
+cd /app/samvera/hyrax-webapp
+RAILS_ENV=test bundle exec rails db:create db:migrate
+```
+
+Without it every spec dies in `rails_helper.rb` at `maintain_test_schema!` with
+`database "hyku_test" does not exist`. Note that `db:migrate` rewrites `hyrax-webapp/db/schema.rb`,
+which shows up as a dirty submodule.
+
+The Knapsack root has its own bundle, and its `Gemfile.lock` is gitignored. Start it from Hyku's lock,
+as CI does, so the gem versions are the ones Hyku runs with:
+
+```bash
+cd /app/samvera
+cp hyrax-webapp/Gemfile.lock Gemfile.lock   # only when /app/samvera/Gemfile.lock is missing
+bundle install
+```
+
+A recreated `web` container loses gems installed this way; run `bundle install` again if specs fail
+with `Could not find <gem> in locally installed gems`.
+
+Then, from the Knapsack root (`/app/samvera`), not the submodule:
+
+```bash
+bundle exec rspec                                   # all Knapsack specs
+bundle exec rspec spec/initializers/hyrax_spec.rb:6 # a single example
+bundle exec rubocop --parallel
+```
+
+`.rubocop.yml` inherits `bixby` and excludes `hyrax-webapp/**/*`; the submodule polices itself.
+
+### Troubleshooting
+
+**`initialize_app` exits 11 on `sc up`.** Everything else comes up healthy and the stack stops with
+`service "initialize_app" didn't complete successfully: exit 11`. 11 is bundler's exit code, and it
+generally means the bundle inside the container is behind the Gemfile. Restarting the app containers
+is usually enough:
+
+```bash
+docker compose restart web worker
+```
+
+If it comes back, install the bundle by hand. This is also what fixes
+`The git source https://github.com/notch8/willow_sword.git is not yet checked out`:
+
+```bash
+sc sh
+cd /app/samvera && bundle install
+```
+
+**The work page shows no viewer, and `/uv/uv.html` is a 404.** Yarn's `postinstall` copies the
+Universal Viewer into `hyrax-webapp/public/uv` (and Clover and Ramp into `public/clover` and
+`public/ramp`). The image does this at build time, but `docker-compose.yml` bind-mounts your checkout
+over `/app/samvera`, which hides the image's copy. `node_modules` is a named volume and already has
+the packages, so running yarn once in the container restores the copies:
+
+```bash
+docker compose exec web bash -lc "cd /app/samvera/hyrax-webapp && yarn install"
+```
+
+The three directories are gitignored by Hyku, so the submodule stays clean.
+
+**A tenant 404s and the config looks right.** Traefik routes on the labels baked into the running
+container, which can disagree with the current `.env` if the containers predate it. Check what is
+actually routed:
+
+```bash
+docker inspect $(docker compose ps -q web) --format '{{json .Config.Labels}}' | python3 -m json.tool | grep -i hostregexp
+```
+
+If the rule ends `-tufts-knapsack.localhost.direct` while `HYKU_DEFAULT_HOST` says `-hyku`, an account
+named for the latter never matches. Either recreate the containers so the labels pick up `APP_NAME`,
+or name the tenant to match what is routed. A styled Rails 404 means Traefik routed and no account
+matched the host; a plain-text `404 page not found` is Traefik's own and means no route at all.
+
+Plain `docker compose up` routes the wrong hostnames: with no `APP_NAME` in the shell it reads
+`APP_NAME=hyku` from Hyku's `.env`, so the labels match `*-hyku.localhost.direct` and every Tufts
+hostname gets Traefik's 404. Use `sc up`, or `APP_NAME=tufts-knapsack docker compose up -d`.
 
 ### Overrides
 
