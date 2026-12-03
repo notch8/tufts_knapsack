@@ -248,6 +248,12 @@ still defines it, and code that branches on `Object.const_defined?("Wings")` tak
 resources that never came from Fedora. Fix such a branch with an override; do not try to undefine the
 constant.
 
+### Flexible metadata
+
+Tufts runs flexible metadata: `docker-compose.yml` sets `HYRAX_FLEXIBLE=true` in the same list, which
+overrides the `false` in `.env`. The app and the specs both run with it on, and work types take their
+fields from the tenant's metadata profile rather than from schema YAML.
+
 ### Overrides
 
 Before overriding anything, please think hard (or ask the community) about whether what you are working on is a bug or feature that can apply to Hyku itself. If it is, please make a branch in your Hyku checkout (`./hyrax-webapp`) and do the work there. Read more about [working with Hyku branches in your Knapsack](https://github.com/samvera-labs/hyku_knapsack/wiki/Hyku-Branches).
