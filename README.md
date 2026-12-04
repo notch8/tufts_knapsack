@@ -293,6 +293,21 @@ still defines it, and code that branches on `Object.const_defined?("Wings")` tak
 resources that never came from Fedora. Fix such a branch with an override; do not try to undefine the
 constant.
 
+### Postgres 18
+
+The `db` service runs `postgres:18`, as UTK's does, instead of the 11.1 that Hyku's compose file pins.
+Postgres cannot open data written by an older major version, so a stack created before the switch
+needs a fresh database:
+
+```bash
+docker compose stop db && docker compose rm -f db
+docker volume rm tufts_knapsack_db
+sc up -d
+```
+
+Then create a tenant again. Postgres 18's image keeps its data under `/var/lib/postgresql`, not
+`/var/lib/postgresql/data`, which is why the volume mounts there.
+
 ### Flexible metadata
 
 Tufts runs flexible metadata: `docker-compose.yml` sets `HYRAX_FLEXIBLE=true` in the same list, which
