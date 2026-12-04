@@ -1,0 +1,101 @@
+# Production-only values, layered over ops/shared-deploy.tmpl.yaml by bin/helm_deploy.
+
+# Used by templates in shared-deploy.tmpl.yaml; not chart values.
+knapsack:
+  environment: production
+  host: tufts-knapsack-production.notch8.cloud
+  contactEmail: support@notch8.com
+  initialAdminEmail: admin@example.com
+  # Set once notch8-ops creates the `repository-production` bucket: <cluster>-repository-production-<account id>.
+  repositoryS3Bucket: REPLACE_REPOSITORY_BUCKET
+  smtp:
+    address: smtp.sendgrid.net
+    domain: notch8.cloud
+    port: 587
+    userName: apikey
+    starttls: true
+
+replicaCount: 2
+
+resources:
+  limits:
+    memory: "4Gi"
+    cpu: "1250m"
+  requests:
+    memory: "2Gi"
+    cpu: "1000m"
+
+# No commonLabels/podLabels in this chart, so podAnnotations is the only lever for tying pods to the project/environment.
+podAnnotations:
+  project: tufts-knapsack
+  environment: production
+
+# db-setup's migration-count check queries schema_migrations before db:create
+# ever runs, so it dies under `set -e` against a genuinely empty database.
+# Host/user/db are hardcoded, not $DB_HOST-style: this container gets no env
+# from the chart, and envsubst blanks any $VARNAME with no matching CI secret.
+# The password comes from the chart's own Secret so it stays out of the pod's command line.
+dbPreSetupInitContainer:
+  - name: ensure-schema-migrations
+    image: "ghcr.io/$REPO_LOWER/web:$TAG"
+    env:
+      - name: PGPASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: tufts-knapsack-production-hyrax
+            key: DB_PASSWORD
+    command:
+      - sh
+      - -c
+      - psql -h postgres-18-pooler.postgres.svc.cluster.local -p 5432 -U postgres tufts_knapsack_production -c "CREATE TABLE IF NOT EXISTS schema_migrations (version character varying(255) NOT NULL PRIMARY KEY);"
+
+ingress:
+  hosts:
+    - host: tufts-knapsack-production.notch8.cloud
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+    - host: "*.tufts-knapsack-production.notch8.cloud"
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  annotations:
+    nginx.org/websocket-services: "tufts-knapsack-production-nginx"
+  tls:
+    - hosts:
+        - tufts-knapsack-production.notch8.cloud
+        - "*.tufts-knapsack-production.notch8.cloud"
+      secretName: tufts-knapsack-production-tls
+
+worker:
+  resources:
+    limits:
+      memory: "6Gi"
+      cpu: "1500m"
+    requests:
+      memory: "3Gi"
+      cpu: "1250m"
+
+fits:
+  resources:
+    limits:
+      memory: "2Gi"
+      cpu: "1000m"
+    requests:
+      memory: "1Gi"
+      cpu: "250m"
+
+redis:
+  master:
+    resources:
+      limits:
+        memory: "512Mi"
+        cpu: "100m"
+      requests:
+        memory: "256Mi"
+        cpu: "20m"
+
+externalPostgresql:
+  database: tufts_knapsack_production
+
+externalSolrCollection: "tufts-knapsack-production"
