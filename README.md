@@ -15,6 +15,7 @@
     - [Deployment scripts](#deployment-scripts)
     - [Theme files](#theme-files)
     - [Gems](#gems)
+  - [Deploying](#deploying)
   - [Converting a Fork of Hyku Prime to a Knapsack](#converting-a-fork-of-hyku-prime-to-a-knapsack)
   - [Using the Knapsacker Tool](#using-the-knapsacker-tool)
   - [Installation](#installation)
@@ -416,6 +417,26 @@ To use the generator, run the following command from the root of your knapsack p
 bundle exec rails generate hyku_knapsack:work_resource WorkType
 ```
 Replace `WorkType` with the desired name for your new work type. The generator will create the necessary model, controller, form, indexer, and view files in the appropriate directories within the knapsack.
+
+## Deploying
+
+Tufts runs loose until go-live, modeled on UTK before its launch: no approvals, no required checks,
+and no promotion PRs, so the team can iterate quickly. The locked-down flow arrives at go-live
+([#3](https://github.com/notch8/tufts_knapsack/issues/3)).
+
+| Branch | Environment |
+| --- | --- |
+| `main` | dev |
+| `staging` | staging |
+| `production` | production |
+
+- A push to any of those branches deploys automatically once Build Test Lint passes, but only while
+  the repository variable `DEPLOY_ENABLED` is `true`. It stays unset until the deploy configs and cluster secrets land
+  ([#53](https://github.com/notch8/tufts_knapsack/issues/53)), so those runs show as skipped.
+- To ship to production between pushes, run **Actions > Deploy > Run workflow** on `main` and pick
+  `production`. Any branch can go to any environment this way, which is also how to roll back.
+- No environment requires approval. `main`, `staging` and `production` cannot be deleted or
+  force-pushed; nothing else is enforced.
 
 ## Converting a Fork of Hyku Prime to a Knapsack
 
