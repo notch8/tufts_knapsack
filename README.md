@@ -261,10 +261,11 @@ services:
   you are editing (via `bundler.d/`, never the `Gemfile`). Only the container side
   (`/app/samvera/hyrax-webapp/gems`) is fixed.
 
-With the server parked, start it with:
+With both containers parked, start the server and the worker with:
 
 ```bash
 docker compose exec -d web bash -c "cd /app/samvera/hyrax-webapp && rm -f tmp/pids/server.pid && bundle exec rails server -b 0.0.0.0 -p 3000 >> log/dev-server.log 2>&1"
+docker compose exec -d worker bash -c "cd /app/samvera/hyrax-webapp && bin/worker >> log/dev-worker.log 2>&1"
 ```
 
 ### Running without Fedora
