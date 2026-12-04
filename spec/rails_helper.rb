@@ -3,15 +3,13 @@
 # Set environment variables BEFORE requiring the Rails environment so that
 # initializers read the correct values on their first and only load.
 ENV["RAILS_ENV"] ||= "test"
-# Knapsacks that run flexible metadata set HYRAX_FLEXIBLE in their own .env.
-ENV['HYRAX_FLEXIBLE'] ||= 'false'
 # Mirrors hyrax-webapp/spec/rails_helper.rb, which this file replaces.
 ENV['HYKU_ADMIN_HOST'] = 'test.host'
 ENV['HYKU_ROOT_HOST'] = 'test.host'
 ENV['HYKU_ADMIN_ONLY_TENANT_CREATION'] = nil
 ENV['HYKU_DEFAULT_HOST'] = nil
 ENV['HYKU_MULTITENANT'] = 'true'
-ENV['VALKYRIE_TRANSITION'] = 'true'
+ENV['VALKYRIE_TRANSITION'] ||= 'true'
 ENV['HYRAX_ANALYTICS_REPORTING'] = 'false'
 
 # Boot Rails before spec_helper: hyrax-webapp's spec_helper resolves
@@ -25,9 +23,7 @@ require "factory_bot_rails"
 require 'capybara/rails'
 require 'dry-validation'
 require 'database_cleaner'
-
-Hyrax.config.admin_set_model = "AdminSetResource"
-Hyrax.config.collection_model = "CollectionResource"
+require 'active_fedora/cleaner'
 
 # Hyrax's :hyrax_work factory declares `class: 'Hyrax::Test::SimpleWork'`, and
 # FactoryBot constantizes that when it compiles the parent chain. Requiring
@@ -66,8 +62,10 @@ ActiveRecord::Migration.maintain_test_schema!
 
 RSpec.configure do |config|
   config.fixture_paths = [Rails.root.join('spec', 'fixtures')]
+  config.file_fixture_path = Rails.root.join('spec', 'fixtures').to_s
   config.use_transactional_fixtures = false
   config.infer_spec_type_from_file_location!
+  config.filter_rails_from_backtrace!
 
   config.include HykuKnapsack::Engine.routes.url_helpers
   config.include Capybara::DSL
@@ -78,9 +76,40 @@ RSpec.configure do |config|
   config.include Warden::Test::Helpers, type: :feature
   config.include ActiveJob::TestHelper
 
-  config.before do
+  config.before(:suite) do
+    DatabaseCleaner.clean_with(:truncation)
+    Account.destroy_all
+    LocalVocabularyService.seed! if defined?(LocalVocabularyService)
+    prepare_test_solr
+  end
+
+  config.before do |example|
+    # Without Wings there is no Fedora to reset or clean; wipe Solr instead.
+    disable_wings = if ENV.key?('DISABLE_WINGS')
+                      ActiveModel::Type::Boolean.new.cast(ENV['DISABLE_WINGS'])
+                    else
+                      Hyrax.config.disable_wings
+                    end
+    ActiveFedora::Fedora.reset! unless disable_wings
+    SolrEndpoint.reset!
+    RequestStore.clear!
+    if example.metadata[:clean] || example.metadata[:clean_repo] || example.metadata[:type] == :feature
+      if disable_wings
+        Hyrax::SolrService.wipe!
+      else
+        ActiveFedora::Cleaner.clean!
+      end
+    end
+
     DatabaseCleaner.strategy = :transaction
     DatabaseCleaner.start
+  end
+
+  config.after(:each, type: :feature) do |example|
+    save_page if example.exception.present? # rubocop:disable Lint/Debugger
+    Warden.test_reset!
+    Capybara.reset_sessions!
+    page.driver.reset!
   end
 
   config.after do
