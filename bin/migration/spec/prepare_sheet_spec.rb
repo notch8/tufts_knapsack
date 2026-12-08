@@ -11,7 +11,7 @@ RSpec.describe 'bin/migration/prepare_sheet' do
   after { FileUtils.rm_rf(tmp) }
 
   def run(dir, *args)
-    Open3.capture2e(script, dir, '--out', out, *args)
+    Open3.capture2e(script, dir, '--out', out, '--profile', File.join(tmp, 'no-profile.yml'), *args)
   end
 
   def depositors

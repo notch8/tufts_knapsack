@@ -31,3 +31,24 @@ placeholder_depositors:
   - migration
   - batchuser
   - fixtureloader
+
+# Sheet model => class name in the M3 profile, where they differ (notch8/tufts_knapsack#132).
+profile_classes:
+  Collection: CollectionResource
+  FileSet: Hyrax::FileSet
+
+# Columns Bulkrax or the migration factory read that are not profile fields.
+import_columns:
+  - source_identifier
+  - model
+  - parents
+  - file
+  - sha1
+  - visibility
+  - visibility_during_embargo
+  - visibility_after_embargo
+  - embargo_release_date
+  - visibility_during_lease
+  - visibility_after_lease
+  - lease_expiration_date
+  - tufts_transcript_of
