@@ -26,4 +26,8 @@ visibility_columns:
   - visibility_after_lease
 
 # Depositor uids from the Fedora 3 migration that map to the migration user (Mike K., Dec 3).
-placeholder_depositors: []
+# System accounts seen in MIRA's user list (Dec 8); confirm with Mike.
+placeholder_depositors:
+  - migration
+  - batchuser
+  - fixtureloader
