@@ -41,6 +41,27 @@ models and unknown visibility. File sets with no file in MIRA are listed and cre
 Files under 4 KB are listed but do not stop the batch: they are not
 in Fedora's folder copy and come by another route (#124).
 
+## Copy the originals
+
+After a batch's sheet is prepared, copy its files inside S3 from the drop bucket (#56) to the
+repository bucket, so the import points at files already in place:
+
+```bash
+bin/migration/copy_originals tmp/migration/batches/001 --from s3://DROP_BUCKET/FEDORA_FOLDER --to s3://REPOSITORY_BUCKET --dry-run
+bin/migration/copy_originals tmp/migration/batches/001 --from s3://DROP_BUCKET/FEDORA_FOLDER --to s3://REPOSITORY_BUCKET
+```
+
+It uses the AWS credentials and region in your environment. Fedora keeps each file under its sha1,
+so `--from` is the binary folder inside the drop bucket. Each file set gets its own copy at
+`<file set id>/<uuid>`, recorded in `tmp/migration/out/copies/<batch>.csv`; the import reads the
+key from there. S3 checks the copy's sha1 against the manifest (files over 5 GB are checked by
+size). Running it again copies only what is not there yet.
+
+It lists files missing from the drop bucket, including files under 4 KB, which Fedora keeps in its
+database (#124), and exits nonzero if anything is missing or fails. `--dry-run` checks and reports
+without copying; `--sheet` copies a `--limit` sheet's files; `--threads N` sets how many copies run
+at once (default 8).
+
 ## Tests
 
 ```bash
