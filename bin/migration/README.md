@@ -24,6 +24,7 @@ nothing and exits nonzero.
 | `--depositors CSV` | `uid,email` pairs; each work's depositor uid becomes the user's email |
 | `--migration-user EMAIL` | depositor for the placeholder uids listed in `config/mapping.yml` |
 | `--out DIR` | where sheets go; parents are checked against every sheet already there |
+| `--limit N` | only the first N works with everything under them, saved as `<batch>-firstN.csv`, for trial imports |
 
 ## What it changes
 
@@ -34,9 +35,10 @@ nothing and exits nonzero.
 
 ## What stops a batch
 
-Missing required values, file sets missing from either CSV, file sets with no sha1, parents or
+Missing required values, file sets missing from either CSV, file sets with a file but no sha1, parents or
 transcript targets that are not in this batch or an earlier sheet, unmapped depositors, unknown
-models and unknown visibility. Files under 4 KB are listed but do not stop the batch: they are not
+models and unknown visibility. File sets with no file in MIRA are listed and created without one.
+Files under 4 KB are listed but do not stop the batch: they are not
 in Fedora's folder copy and come by another route (#124).
 
 ## Tests

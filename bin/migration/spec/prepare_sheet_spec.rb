@@ -40,6 +40,24 @@ RSpec.describe 'bin/migration/prepare_sheet' do
     ]
   end
 
+  it 'reports file sets that will be created without a file' do
+    write_batch(File.join(tmp, '001'), [work('w1', parent: nil, model: 'Collection'), file_set('f1', 'w1')],
+                [{ 'source_identifier' => 'f1', 'model' => 'FileSet', 'file' => 'f1_x.pdf' }])
+    output, = run(File.join(tmp, '001'))
+    expect(output).to include('Created without a file (no file in MIRA): 1 (f1)')
+  end
+
+  it 'with --limit writes the first works with everything under them, under its own name' do
+    write_batch(File.join(tmp, '000'), [{ 'model' => 'Collection', 'source_identifier' => 'col1', 'title_1' => 'C', 'visibility' => 'open' }])
+    run(File.join(tmp, '000'))
+    rows = [work('w1'), file_set('f1', 'w1'), work('w2'), work('c1', parent: 'w2'), file_set('f2', 'c1'), work('w3')]
+    write_batch(File.join(tmp, '001'), rows)
+    _, status = Open3.capture2e(script, File.join(tmp, '001'), '--out', out, '--limit', '2', '--depositors', depositors)
+    expect(status).to be_success
+    sheet = Migration.read_csv(File.join(out, '001-first2.csv'))
+    expect(sheet.map { |row| row['source_identifier'] }).to eq %w[w1 f1 w2 c1 f2]
+  end
+
   it 'writes no sheet when pre-flight stops' do
     write_batch(File.join(tmp, '001'), [work('w1', parent: 'nowhere')])
     output, status = run(File.join(tmp, '001'), '--depositors', depositors)

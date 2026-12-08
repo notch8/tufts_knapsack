@@ -56,7 +56,8 @@ module Migration
     end
 
     def no_sha1
-      line('NO SHA1', file_set_rows.select { |row| row['sha1'].to_s.empty? }.map { |row| row['source_identifier'] })
+      ids = file_set_rows.select { |row| row['sha1'].to_s.empty? && !@manifest.dig(row['source_identifier'], 'bytes').to_s.empty? }
+      line('NO SHA1', ids.map { |row| row['source_identifier'] })
     end
 
     def unknown_parents

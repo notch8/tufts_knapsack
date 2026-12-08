@@ -43,6 +43,12 @@ RSpec.describe Migration::Preflight do
     expect(stops(rows, manifest)).to eq ['NO SHA1: 1 (f1)']
   end
 
+  it 'lets a file set with no file in MIRA through, to be created without one' do
+    rows = [work('w1'), file_set('f1', 'w1')]
+    manifest = default_manifest(rows).map { |e| e.merge('bytes' => nil, 'checksum' => nil) }
+    expect(stops(rows, manifest)).to be_empty
+  end
+
   it 'stops on a parent that is in neither this batch nor an earlier sheet' do
     expect(stops([work('w1', parent: 'nowhere')])).to eq ['UNKNOWN PARENT (not in this batch or an earlier prepared sheet): 1 (w1 -> nowhere)']
   end

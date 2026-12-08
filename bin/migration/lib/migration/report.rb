@@ -10,7 +10,7 @@ module Migration
     end
 
     def to_s
-      [summary, excluded, small_files, stop_lines].compact.flatten.join("\n")
+      [summary, excluded, without_file, small_files, stop_lines].compact.flatten.join("\n")
     end
 
     private
@@ -25,6 +25,16 @@ module Migration
 
       by_model = @transform.excluded.group_by { |row| row['model'] }.transform_values(&:size)
       "Left out, not migrating: #{@transform.excluded.size} (#{by_model.sort.map { |k, v| "#{k} #{v}" }.join(', ')})"
+    end
+
+    def without_file
+      ids = @transform.rows.select { |row| fileless?(row) }.map { |row| row['source_identifier'] }
+      "Created without a file (no file in MIRA): #{ids.size} (#{ids.first(5).join(', ')})" if ids.any?
+    end
+
+    def fileless?(row)
+      entry = @batch.manifest[row['source_identifier']]
+      row['model'] == Transform::FILE_SET && row['sha1'].to_s.empty? && entry && entry['bytes'].to_s.empty?
     end
 
     def small_files
