@@ -51,7 +51,8 @@ bin/migration/copy_originals tmp/migration/batches/001 --from s3://DROP_BUCKET/F
 bin/migration/copy_originals tmp/migration/batches/001 --from s3://DROP_BUCKET/FEDORA_FOLDER --to s3://REPOSITORY_BUCKET
 ```
 
-It uses the AWS credentials and region in your environment. Fedora keeps each file under its sha1,
+It uses the AWS credentials and region in your environment (`AWS_PROFILE`, and `AWS_REGION=us-east-1`
+for the Tufts buckets; the wrong region fails every file with `Http301Error`). Fedora keeps each file under its sha1,
 so `--from` is the binary folder inside the drop bucket. Each file set gets its own copy at
 `<file set id>/<uuid>`, recorded in `tmp/migration/out/copies/<batch>.csv`; the import reads the
 key from there. S3 checks the copy's sha1 against the manifest (files over 5 GB are checked by

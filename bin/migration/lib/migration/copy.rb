@@ -49,7 +49,7 @@ module Migration
       verb = @dry_run ? 'To copy' : 'Copied'
       ["#{verb}: #{copied.size}", "Already copied: #{skipped.size}",
        Migration.listed('Missing from the drop bucket', missing),
-       Migration.listed("Under 4 KB, not in the drop bucket (#{SMALL_FILE_BYTES} bytes and up only)", small),
+       Migration.listed("Under 4 KB, kept in Fedora's database, not copied", small),
        Migration.listed('Failed', failed)].compact.join("\n")
     end
 
@@ -79,7 +79,7 @@ module Migration
 
       copy(id, row['sha1'], source_key, key || "#{id}/#{SecureRandom.uuid}", bytes)
     rescue StandardError => e
-      record(:failed, "#{id} (#{e.message})")
+      record(:failed, "#{id} (#{e.message.empty? ? e.class.name : e.message})")
     end
 
     def copy(id, sha1, source_key, key, bytes)
