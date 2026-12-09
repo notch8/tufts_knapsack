@@ -131,6 +131,13 @@ extraEnvVars: |-
     value: "false"
   - name: HYKU_ALLOW_SIGNUP
     value: "false"
+  # Skipped when unset, so Hyku keeps its default instead of accepting blank credentials. No quotes or backslashes in these values.
+  {{- if and "$HYKU_BASIC_AUTH_USER" "$HYKU_BASIC_AUTH_PASSWORD" }}
+  - name: HYKU_BASIC_AUTH_PASSWORD
+    value: "$HYKU_BASIC_AUTH_PASSWORD"
+  - name: HYKU_BASIC_AUTH_USER
+    value: "$HYKU_BASIC_AUTH_USER"
+  {{- end }}
   - name: HYKU_BLOCK_VALKYRIE_REDIRECT
     value: "false"
   - name: HYKU_BULKRAX_ENABLED
