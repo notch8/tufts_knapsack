@@ -8,11 +8,7 @@ knapsack:
   initialAdminEmail: admin@example.com
   repositoryS3Bucket: tufts-staging-repository-dev-559021623471
   smtp:
-    address: maildev-smtp.maildev.svc.cluster.local
-    domain: maildev-smtp.maildev.svc.cluster.local
-    port: 1025
-    userName: admin
-    starttls: false
+    enabled: false
 
 replicaCount: 1
 

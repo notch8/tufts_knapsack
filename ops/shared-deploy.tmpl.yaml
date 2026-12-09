@@ -195,7 +195,7 @@ extraEnvVars: |-
   - name: SMTP_DOMAIN
     value: {{ .Values.knapsack.smtp.domain | quote }}
   - name: SMTP_ENABLED
-    value: "true"
+    value: {{ .Values.knapsack.smtp.enabled | quote }}
   - name: SMTP_PORT
     value: {{ .Values.knapsack.smtp.port | quote }}
   - name: SMTP_TYPE
