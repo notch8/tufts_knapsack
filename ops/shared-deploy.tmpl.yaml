@@ -47,9 +47,6 @@ uploadsVolume:
   storageClass: aws-efs
   size: 200Gi
 
-imagePullSecrets:
- - name: github
-
 extraVolumeMounts: &volMounts
   - name: uploads
     mountPath: /app/samvera/hyrax-webapp/tmp/imports
