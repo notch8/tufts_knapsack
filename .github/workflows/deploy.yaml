@@ -69,7 +69,7 @@ jobs:
           KUBECONFIG_FILE: ${{ secrets.KUBECONFIG_FILE }}
           NAMESPACE: tufts-knapsack-${{ needs.determine-environment.outputs.environment }}
         run: .github/scripts/basic-auth-from-cluster.sh
-      - uses: notch8/actions/smoke@v1.0.19
+      - uses: notch8/actions/smoke@20899d5378a0f43cc2c4fdae8fe24c1c1c72bc63
         with:
           phase: before
           tenants: https://demo.tufts-knapsack-${{ needs.determine-environment.outputs.environment }}.notch8.cloud
@@ -103,7 +103,7 @@ jobs:
           KUBECONFIG_FILE: ${{ secrets.KUBECONFIG_FILE }}
           NAMESPACE: tufts-knapsack-${{ needs.determine-environment.outputs.environment }}
         run: .github/scripts/basic-auth-from-cluster.sh
-      - uses: notch8/actions/smoke@v1.0.19
+      - uses: notch8/actions/smoke@20899d5378a0f43cc2c4fdae8fe24c1c1c72bc63
         with:
           phase: after
           tenants: https://demo.tufts-knapsack-${{ needs.determine-environment.outputs.environment }}.notch8.cloud
