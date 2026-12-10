@@ -198,6 +198,7 @@ services:
     extends:
       file: hyrax-webapp/docker-compose.yml
       service: redis
+    image: redis:7.0
 
   chrome:
     extends:
