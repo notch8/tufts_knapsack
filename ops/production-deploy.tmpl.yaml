@@ -9,6 +9,7 @@ knapsack:
   # Set once notch8-ops creates the `repository-production` bucket: <cluster>-repository-production-<account id>.
   repositoryS3Bucket: REPLACE_REPOSITORY_BUCKET
   smtp:
+    enabled: true
     address: smtp.sendgrid.net
     domain: notch8.cloud
     port: 587
