@@ -2,6 +2,7 @@
 
 # OVERRIDE Hyku
 #   - leave the search result fields to the M3 profile
+#   - serve a Solr document's JSON at /catalog/:id to admins only
 #   - until Hyrax includes https://github.com/samvera/hyrax/pull/7816 and Tufts turns on its
 #     separate_profile_views feature:
 #     - keep the properties the profile hides from search results in keyword search
@@ -72,9 +73,19 @@ module CatalogControllerDecorator
       source.present? && Hyrax.config.controlled_vocabulary_label_service.resolvable?(source)
     end
   end
+
+  module AdminOnlyShow
+    # OVERRIDE Hyku: its show action renders the whole Solr document as JSON, staff-only fields included
+    def show
+      return head(:not_found) unless current_ability.admin?
+
+      super
+    end
+  end
 end
 
 CatalogController.singleton_class.prepend(CatalogControllerDecorator::ClassMethods)
+CatalogController.prepend(CatalogControllerDecorator::AdminOnlyShow)
 
 CatalogController.configure_blacklight do |config|
   CatalogControllerDecorator.leave_index_fields_to_the_profile(config)
