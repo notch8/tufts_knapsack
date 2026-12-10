@@ -300,9 +300,10 @@ and no promotion PRs, so the team can iterate quickly. The locked-down flow arri
 | `staging` | staging |
 | `production` | production |
 
-- A push to any of those branches deploys automatically once Build Test Lint passes, but only while
-  the repository variable `DEPLOY_ENABLED` is `true`. It stays unset until the deploy configs and cluster secrets land
-  ([#53](https://github.com/notch8/tufts_knapsack/issues/53)), so those runs show as skipped.
+- A push to any of those branches deploys automatically once Build Test Lint passes.
+- On dev and staging, smoke checks from [notch8/actions](https://github.com/notch8/actions/tree/main/smoke) run against the
+  demo tenant before and after the deploy. They read the basic auth login from the app's `tufts-knapsack-env` Secret
+  through the deploy kubeconfig, so it lives only in 1Password.
 - To ship to production between pushes, run **Actions > Deploy > Run workflow** on `main` and pick
   `production`. Any branch can go to any environment this way, which is also how to roll back.
 - No environment requires approval. `main`, `staging` and `production` cannot be deleted or
