@@ -4,6 +4,7 @@ source 'https://rubygems.org'
 
 ruby '>= 3.1'
 
+gem 'aws-sdk-s3'
 gem 'csv'
 
 group :test do

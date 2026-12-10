@@ -5,7 +5,6 @@ module Migration
   # only place a missing required value is caught.
   class Preflight
     VISIBILITIES = %w[open authenticated restricted].freeze
-    SHOWN = 5
 
     def initialize(transform, manifest, known_ids: [])
       @transform = transform
@@ -94,10 +93,7 @@ module Migration
     end
 
     def line(label, items)
-      return if items.empty?
-
-      more = items.size > SHOWN ? ", and #{items.size - SHOWN} more" : ''
-      "#{label}: #{items.size} (#{items.first(SHOWN).join(', ')}#{more})"
+      Migration.listed(label, items)
     end
   end
 end
