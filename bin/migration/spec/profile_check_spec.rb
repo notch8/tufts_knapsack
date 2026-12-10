@@ -54,6 +54,56 @@ RSpec.describe Migration::ProfileCheck do
     expect(stops(row(rights_statement: 'Public domain'))).to eq ['NOT IN VOCABULARY: 1 (w1 rights_statement=Public domain)']
   end
 
+  context 'with a field on a list kept in the database' do
+    before do
+      properties['department'] = { 'available_on' => { 'class' => %w[GenericWorkResource] },
+                                   'controlled_values' => { 'sources' => ['tufts_departments'] } }
+    end
+
+    it 'stops when the list was not exported, rather than passing the values unchecked' do
+      expect(stops(row(department: 'History')))
+        .to eq ['VOCABULARY NOT LOADED (export it from Dashboard > Controlled vocabularies into --vocabularies): 1 (department (tufts_departments))']
+    end
+
+    it 'says nothing when no row uses the field' do
+      expect(stops(row)).to be_empty
+    end
+  end
+
+  it 'leaves fields on remote sources unchecked' do
+    properties['subject']['controlled_values'] = { 'sources' => ['loc/subjects'] }
+    properties['place'] = { 'available_on' => { 'class' => %w[GenericWorkResource] }, 'controlled_values' => { 'sources' => ['geonames'] } }
+    expect(stops(row(subject_1: 'Maps', place: 'Medford'))).to be_empty
+  end
+
+  it 'uses only the first named source, as Hyku does' do
+    properties['subject']['controlled_values'] = { 'sources' => [' loc/subjects', 'tufts_subjects'] }
+    expect(stops(row(subject_1: 'http://id.loc.gov/authorities/subjects/sh85080672'))).to be_empty
+  end
+
+  it 'loads an exported list that has no terms yet' do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'tufts_departments.yml'), "source_key: tufts_departments\nlabel: Departments\nterms:\n")
+      expect(described_class.exported(dir)).to eq('tufts_departments' => [])
+    end
+  end
+
+  it 'reads lists exported from the dashboard, which win over a config file of the same name' do
+    Dir.mktmpdir do |dir|
+      properties['department'] = { 'available_on' => { 'class' => %w[GenericWorkResource] },
+                                   'controlled_values' => { 'sources' => ['tufts_departments'] } }
+      File.write(File.join(dir, 'profile.yml'), { 'properties' => properties }.to_yaml)
+      FileUtils.mkdir_p(%W[#{dir}/authorities #{dir}/vocabularies])
+      File.write(File.join(dir, 'authorities/rights_statements.yml'), { 'terms' => [{ 'id' => 'old' }] }.to_yaml)
+      File.write(File.join(dir, 'vocabularies/rights_statements.yml'),
+                 "source_key: rights_statements\nlabel: Rights statements\nterms:\n- id: new\n  term: New\n  active: true\n")
+      File.write(File.join(dir, 'vocabularies/tufts_departments.csv'), "id,label,active\nhistory,History,true\n")
+      check = described_class.load(File.join(dir, 'profile.yml'), File.join(dir, 'authorities'), File.join(dir, 'vocabularies'))
+      expect(check.stops([row(rights_statement: 'old', department: 'History')]))
+        .to eq ['NOT IN VOCABULARY: 2 (w1 rights_statement=old, w1 department=History)']
+    end
+  end
+
   it 'loads a profile and authority files from disk' do
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, 'profile.yml'), { 'properties' => properties }.to_yaml)

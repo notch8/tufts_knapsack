@@ -25,6 +25,9 @@ nothing and exits nonzero.
 | `--migration-user EMAIL` | depositor for the placeholder uids listed in `config/mapping.yml` |
 | `--out DIR` | where sheets go; parents are checked against every sheet already there |
 | `--limit N` | only the first N works with everything under them, saved as `<batch>-firstN.csv`, for trial imports |
+| `--profile YAML` | M3 profile to check against (default `config/metadata_profiles/m3_profile.yaml`; skipped with a warning when missing) |
+| `--authorities DIR` | controlled lists shipped as config files (default `hyrax-webapp/config/authorities`) |
+| `--vocabularies DIR` | lists kept in the database: download each from Dashboard > Controlled vocabularies (CSV or YAML) into this folder (default `tmp/migration/vocabularies`) |
 
 ## What it changes
 
@@ -37,7 +40,9 @@ nothing and exits nonzero.
 
 Missing required values, file sets missing from either CSV, file sets with a file but no sha1, parents or
 transcript targets that are not in this batch or an earlier sheet, unmapped depositors, unknown
-models and unknown visibility. File sets with no file in MIRA are listed and created without one.
+models and unknown visibility. With a profile: fields the profile lacks for that model, missing
+required fields, extra values in single-value fields, values not in a controlled list, and controlled
+fields whose list was not loaded. File sets with no file in MIRA are listed and created without one.
 Files under 4 KB are listed but do not stop the batch: they are not
 in Fedora's folder copy and come by another route (#124).
 
