@@ -135,6 +135,8 @@ extraEnvVars: |-
     value: "true"
   - name: HYKU_ROOT_HOST
     value: {{ .Values.knapsack.host }}
+  - name: HYKU_SITEMAP_HASHED_IDS
+    value: "true"
   # No Wings, so no Fedora: Hyku stores metadata with Valkyrie's Postgres adapter (:pg_metadata), not Freyja.
   - name: HYRAX_SKIP_WINGS
     value: "true"
