@@ -322,7 +322,7 @@ These templates target [Notch8](https://notch8.com)'s cluster. On another cluste
 - **File storage:** originals go to S3 (`REPOSITORY_S3_*`); set each environment's `knapsack.repositoryS3Bucket` (`REPLACE_REPOSITORY_BUCKET` until then) and the shared `knapsack.repositoryS3Region`. Pods get no access keys, so the cluster must grant bucket access to the AWS SDK's default credentials
 - **Mail:** maildev on dev and staging, SendGrid on production (`knapsack.smtp`)
 - **Edge and logging:** Cloudflare real-IP ranges and the `loki` access log format in `nginx.extraHttpConfig`
-- **Pipeline:** the [notch8/actions](https://github.com/notch8/actions) workflows, their `dtzar/helm-kubectl` container and the `github` image pull secret
+- **Pipeline:** the [notch8/actions](https://github.com/notch8/actions) workflows and their `dtzar/helm-kubectl` container
 
 ## Contributing
 
