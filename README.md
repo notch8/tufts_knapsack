@@ -276,12 +276,12 @@ Replace `WorkType` with the desired name for your new work type. The generator w
 ### Updating Hyku
 
 `hyrax-webapp` is pinned to a Hyku commit. Tufts currently runs Hyku's Rails 8.1 branch
-([samvera/hyku#3628](https://github.com/samvera/hyku/pull/3628)) and moves back to Hyku `main` once
-it merges. To update:
+([samvera/hyku#3628](https://github.com/samvera/hyku/pull/3628)), which `.gitmodules` names as the
+branch to follow. Once that pull request merges, set `branch = main` there. To update to the tip of
+that branch:
 
 ```bash
-git -C hyrax-webapp fetch origin
-git -C hyrax-webapp checkout <commit>
+git submodule update --remote hyrax-webapp
 git add hyrax-webapp
 ```
 
