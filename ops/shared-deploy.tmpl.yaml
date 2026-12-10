@@ -84,6 +84,7 @@ ingress:
 
 # A template string, rendered by the chart for web and worker pods. The chart's own env ConfigMap already sets
 # the Solr, Redis host, FITS and DB host variables from externalSolr*, redis and externalPostgresql values.
+# Secrets don't go here: they come from the tufts-knapsack-env Secret (solrExistingSecret below), and these entries would override it.
 extraEnvVars: |-
   - name: BUNDLE_DISABLE_LOCAL_BRANCH_CHECK
     value: "true"
@@ -91,10 +92,6 @@ extraEnvVars: |-
     value: /app/samvera
   - name: CH12N_TOOL
     value: fits_servlet
-  - name: CLIENT_ADMIN_USER_EMAIL
-    value: $CLIENT_ADMIN_USER_EMAIL
-  - name: CLIENT_ADMIN_USER_PASSWORD
-    value: $CLIENT_ADMIN_USER_PASSWORD
   - name: CONFDIR
     value: "/app/samvera/hyrax-webapp/solr/conf"
   - name: DB_ADAPTER
@@ -112,13 +109,6 @@ extraEnvVars: |-
     value: "false"
   - name: DISABLE_ANALYTICS_FEATURES
     value: "false"
-  - name: GOOGLE_ANALYTICS_ID
-    value: $GOOGLE_ANALYTICS_ID
-  - name: GOOGLE_ANALYTICS_PROPERTY_ID
-    value: "$GOOGLE_ANALYTICS_PROPERTY_ID"
-  # Store the service account key base64-encoded (Hyrax decodes it): raw JSON breaks this YAML and config/analytics.yml.
-  - name: GOOGLE_ACCOUNT_JSON
-    value: '$GOOGLE_ACCOUNT_JSON'
   {{- with .Values.knapsack.goodJobMaxThreads }}
   - name: GOOD_JOB_MAX_THREADS
     value: {{ . | quote }}
@@ -158,14 +148,8 @@ extraEnvVars: |-
     value: "true"
   - name: INITIAL_ADMIN_EMAIL
     value: {{ .Values.knapsack.initialAdminEmail }}
-  - name: INITIAL_ADMIN_PASSWORD
-    value: $INITIAL_ADMIN_PASSWORD
   - name: IN_DOCKER
     value: "true"
-  - name: NEGATIVE_CAPTCHA_SECRET
-    value: $NEGATIVE_CAPTCHA_SECRET
-  - name: RAILS_CACHE_STORE_URL
-    value: redis://:$REDIS_PASSWORD@{{ .Release.Name }}-redis-master:6379/0
   - name: RAILS_ENV
     value: production
   - name: RAILS_LOG_TO_STDOUT
@@ -181,10 +165,6 @@ extraEnvVars: |-
     value: {{ .Values.knapsack.repositoryS3Bucket }}
   - name: REPOSITORY_S3_REGION
     value: {{ .Values.knapsack.repositoryS3Region }}
-  - name: REDIS_URL
-    value: redis://:$REDIS_PASSWORD@{{ .Release.Name }}-redis-master:6379/0
-  - name: SENTRY_DSN
-    value: $SENTRY_DSN
   - name: SENTRY_ENVIRONMENT
     value: {{ .Values.knapsack.environment }}
   - name: SMTP_ADDRESS
@@ -201,12 +181,8 @@ extraEnvVars: |-
     value: {{ .Values.knapsack.smtp.userName | quote }}
   - name: SMTP_STARTTLS
     value: {{ .Values.knapsack.smtp.starttls | quote }}
-  - name: SMTP_PASSWORD
-    value: $SMTP_PASSWORD
   - name: TEST_USER_EMAIL
     value: user@example.com
-  - name: TEST_USER_PASSWORD
-    value: $TEST_USER_PASSWORD
   - name: VALKYRIE_ID_TYPE
     value: string
   {{- with .Values.knapsack.extraEnvVars }}
@@ -269,7 +245,9 @@ redis:
   enabled: true
   architecture: standalone
   auth:
-    password: $REDIS_PASSWORD
+    password: ""
+    existingSecret: tufts-knapsack-env
+    existingSecretPasswordKey: REDIS_PASSWORD
 solr:
   enabled: false
 
@@ -284,12 +262,14 @@ fits:
 externalPostgresql:
   host: postgres-18-pooler.postgres.svc.cluster.local
   username: postgres
-  password: $DB_PASSWORD
+  password: ""
 
 externalSolrHost: solr.solr.svc.cluster.local
 externalSolrPort: "8983"
 externalSolrUser: admin
-externalSolrPassword: $SOLR_ADMIN_PASSWORD
+externalSolrPassword: ""
+# From an ExternalSecret in notch8-ops; loaded into every app container after the chart's Secret and ConfigMap, so its URLs replace their password-less ones.
+solrExistingSecret: tufts-knapsack-env
 
 nginx:
   enabled: true

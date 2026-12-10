@@ -312,7 +312,7 @@ and no promotion PRs, so the team can iterate quickly. The locked-down flow arri
 
 `bin/helm_deploy` deploys the [Hyrax Helm chart](https://github.com/samvera/hyrax/tree/main/chart/hyrax) with values from `ops/`: `shared-deploy.tmpl.yaml` holds what every environment shares, and `dev`, `staging` and `production` files hold only what differs. Lists in an environment file replace the shared list rather than merging with it.
 
-The `Deploy` workflow fills `$VARIABLES` in these templates from GitHub environment secrets with `envsubst` (write a literal `$` as `${DOLLAR}`), then runs `bin/helm_deploy`, which runs `helm lint` before `helm upgrade`. The `Deploy Values` workflow lints each environment on pull requests; locally, `HELM_LINT_ONLY=true` does the same without deploying.
+The `Deploy` workflow fills `$VARIABLES` in these templates with `envsubst` (write a literal `$` as `${DOLLAR}`), then runs `bin/helm_deploy`, which runs `helm lint` before `helm upgrade`. The `Deploy Values` workflow lints each environment on pull requests; locally, `HELM_LINT_ONLY=true` does the same without deploying.
 
 These templates target [Notch8](https://notch8.com)'s cluster. On another cluster, review:
 
@@ -320,7 +320,8 @@ These templates target [Notch8](https://notch8.com)'s cluster. On another cluste
 - **Ingress:** `nginx.org/*` annotations, which need NGINX Inc's ingress controller rather than ingress-nginx
 - **Cluster services:** the `aws-efs` storage class; `externalPostgresql.host` (a connection pooler, which is why `PGSSLMODE`, `DB_PREPARED_STATEMENTS` and `DB_ADVISORY_LOCKS` are set) and the `ensure-schema-migrations` init container's host; `externalSolrHost`; the `kube-dns` resolver used by `nginx.upstream.leastConn`
 - **File storage:** originals go to S3 (`REPOSITORY_S3_*`); set each environment's `knapsack.repositoryS3Bucket` (`REPLACE_REPOSITORY_BUCKET` until then) and the shared `knapsack.repositoryS3Region`. Pods get no access keys, so the cluster must grant bucket access to the AWS SDK's default credentials
-- **Mail:** maildev on dev and staging, SendGrid on production (`knapsack.smtp`)
+- **Secrets:** a `tufts-knapsack-env` Secret in each namespace, made by an ExternalSecret in notch8-ops (`solrExistingSecret`, `redis.auth.existingSecret`, the `ensure-schema-migrations` init container). GitHub environments hold only `KUBECONFIG_FILE`
+- **Mail:** off on dev and staging, SendGrid on production (`knapsack.smtp`)
 - **Edge and logging:** Cloudflare real-IP ranges and the `loki` access log format in `nginx.extraHttpConfig`
 - **Pipeline:** the [notch8/actions](https://github.com/notch8/actions) workflows and their `dtzar/helm-kubectl` container
 
