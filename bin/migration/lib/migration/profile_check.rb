@@ -5,12 +5,27 @@ module Migration
   # a missing required field, a second value in a single-value field, or a value outside a controlled
   # list would otherwise import quietly, since the migration factory skips validation.
   class ProfileCheck
-    def self.load(profile_path, authorities_dir)
+    # Sources Hyku looks up outside the app: their terms can't be listed, so they go unchecked.
+    REMOTE_SOURCES = %w[discogs fast geonames mesh].freeze
+
+    # @param vocabularies_dir [String, nil] lists exported from Dashboard > Controlled vocabularies, as
+    #   `<source_key>.csv` or `.yml`; like Hyku, a database list wins over a config file of the same name
+    def self.load(profile_path, authorities_dir, vocabularies_dir = nil)
       profile = YAML.safe_load_file(profile_path, aliases: true)
-      authorities = Dir[File.join(authorities_dir, '*.yml')].to_h do |path|
-        [File.basename(path, '.yml'), YAML.safe_load_file(path)['terms'].map { |term| term['id'] }]
-      end
+      authorities = Dir[File.join(authorities_dir, '*.yml')].to_h { |path| [File.basename(path, '.yml'), yaml_ids(path)] }
+      authorities.merge!(exported(vocabularies_dir)) if vocabularies_dir
       new(profile['properties'], authorities)
+    end
+
+    def self.exported(dir)
+      Dir[File.join(dir, '*.{csv,yml}')].to_h do |path|
+        ids = path.end_with?('.csv') ? Migration.read_csv(path).map { |row| row['id'] } : yaml_ids(path)
+        [File.basename(path, '.*'), ids]
+      end
+    end
+
+    def self.yaml_ids(path)
+      Array(YAML.safe_load_file(path)['terms']).map { |term| term['id'] }
     end
 
     def initialize(properties, authorities, mapping: MAPPING)
@@ -21,7 +36,7 @@ module Migration
     end
 
     def stops(rows)
-      [unknown_fields(rows), missing_required(rows), too_many_values(rows), not_in_vocabulary(rows)].compact
+      [unknown_fields(rows), missing_required(rows), too_many_values(rows), not_in_vocabulary(rows), unloaded_vocabularies(rows)].compact
     end
 
     private
@@ -59,6 +74,15 @@ module Migration
       Migration.listed('NOT IN VOCABULARY', found)
     end
 
+    # A controlled field with values whose list wasn't found would otherwise pass unchecked.
+    def unloaded_vocabularies(rows)
+      found = rows.flat_map { |row| fields(row).keys }.uniq.filter_map do |field|
+        name = source(field)
+        "#{field} (#{name})" if name && !remote?(name) && !@authorities.key?(name)
+      end
+      Migration.listed('VOCABULARY NOT LOADED (export it from Dashboard > Controlled vocabularies into --vocabularies)', found)
+    end
+
     # A row's non-empty values by field, with `title_1`, `title_2` read as one `title` field.
     def fields(row)
       row.each_with_object(Hash.new { |hash, key| hash[key] = [] }) do |(column, value), by_field|
@@ -79,8 +103,18 @@ module Migration
     end
 
     def vocabulary(field)
-      source = Array(@properties.dig(field, 'controlled_values', 'sources')).find { |name| @authorities.key?(name) }
-      @authorities[source] if source
+      @authorities[source(field)]
+    end
+
+    # Hyku uses a field's first known source. Offline, a list that wasn't exported looks the same as one
+    # that doesn't exist, so take the first named one and stop if it's missing rather than check the wrong list.
+    def source(field)
+      Array(@properties.dig(field, 'controlled_values', 'sources')).map { |name| name.to_s.strip }
+                                                                   .find { |name| !name.empty? && name != 'null' }
+    end
+
+    def remote?(name)
+      name.include?('/') || REMOTE_SOURCES.include?(name)
     end
   end
 end
