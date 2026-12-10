@@ -1,0 +1,37 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'optparse'
+require 'fileutils'
+require_relative 'lib/migration'
+
+options = { out: File.join(Migration::WORK_DIR, 'out') }
+parser = OptionParser.new do |opts|
+  opts.banner = 'Usage: bin/migration/prepare_sheet BATCH_DIR [options]'
+  opts.on('--out DIR', 'Where prepared sheets go (default tmp/migration/out)') { |v| options[:out] = v }
+  opts.on('--depositors CSV', 'uid,email pairs for mapping depositors') { |v| options[:depositors] = v }
+  opts.on('--migration-user EMAIL', 'Depositor for placeholder uids') { |v| options[:migration_user] = v }
+  opts.on('--limit N', Integer, 'Only the first N works, with everything under them') { |v| options[:limit] = v }
+end
+parser.parse!
+abort parser.banner unless ARGV.size == 1 && File.directory?(ARGV.first)
+
+batch = Migration::Batch.read(ARGV.first)
+depositors = options[:depositors] ? Migration.read_csv(options[:depositors]).to_h { |r| [r['uid'], r['email']] } : {}
+transform = Migration::Transform.new(batch, depositors:, migration_user: options[:migration_user])
+
+out = options[:out]
+target = File.join(out, "#{batch.name}#{"-first#{options[:limit]}" if options[:limit]}.csv")
+known_ids = Dir[File.join(out, '*.csv')].reject { |path| path == target }
+                                        .flat_map { |path| Migration.read_csv(path).map { |row| row['source_identifier'] } }
+stops = Migration::Preflight.new(transform, batch.manifest, known_ids:).stops
+puts Migration::Report.new(batch, transform, stops)
+exit 1 if stops.any?
+
+FileUtils.mkdir_p(out)
+CSV.open(target, 'w') do |csv|
+  csv << transform.headers
+  rows = options[:limit] ? Migration::Slice.first_works(transform.rows, options[:limit]) : transform.rows
+  rows.each { |row| csv << transform.headers.map { |h| row[h] } }
+end
+puts "Wrote #{target}"

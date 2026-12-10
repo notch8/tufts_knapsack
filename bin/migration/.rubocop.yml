@@ -1,0 +1,5 @@
+inherit_from: ../../.rubocop.yml
+
+# Standalone Ruby, not part of the Rails app.
+Rails:
+  Enabled: false
