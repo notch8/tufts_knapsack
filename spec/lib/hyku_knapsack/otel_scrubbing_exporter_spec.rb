@@ -39,6 +39,11 @@ RSpec.describe HykuKnapsack::OtelScrubbingExporter do
     expect(span.events.first.attributes).to eq('exception.message' => 'Key (email)=([email]) already exists')
   end
 
+  it 'masks credentials in URLs' do
+    span = exported_span(event_attributes: { 'exception.message' => 'Connection refused: http://admin:s3cret@solr.solr.svc:8983/solr/' })
+    expect(span.events.first.attributes).to eq('exception.message' => 'Connection refused: http://[credentials]@solr.solr.svc:8983/solr/')
+  end
+
   it 'keeps spans without attributes or events' do
     expect(exported_span.attributes).to be_blank
   end

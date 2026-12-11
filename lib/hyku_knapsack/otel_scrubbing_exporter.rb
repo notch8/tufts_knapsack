@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 module HykuKnapsack
-  # Wraps a span exporter to drop query strings and mask email addresses, which Tufts' contract treats as PII.
+  # Wraps a span exporter to drop query strings and mask URL credentials and email addresses, which Tufts' contract treats as PII.
   class OtelScrubbingExporter < SimpleDelegator
+    URL_CREDENTIALS = %r{(?<=://)[^/\s@]+@}
     EMAIL = /[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/
     URL_KEYS = %w[http.target http.url url.full].freeze
 
@@ -24,7 +25,7 @@ module HykuKnapsack
         next if key == 'url.query'
 
         value = value.split('?', 2).first if URL_KEYS.include?(key)
-        scrubbed[key] = value.is_a?(String) ? value.gsub(EMAIL, '[email]') : value
+        scrubbed[key] = value.is_a?(String) ? value.gsub(URL_CREDENTIALS, '[credentials]@').gsub(EMAIL, '[email]') : value
       end
     end
   end
