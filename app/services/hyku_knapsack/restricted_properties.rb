@@ -15,11 +15,22 @@ module HykuKnapsack
       Hyrax::FlexibleSchema.where(id: versions).flat_map { |schema| hidden_in(schema.profile, ability, work) }.uniq
     end
 
+    FLAGS = %w[admin_only editor_only].freeze
+
+    # Hyrax's show page reads a flag from indexing or the property's top level.
+    def flags_of(property)
+      FLAGS & (Array(property['indexing']) + FLAGS.select { |flag| property[flag] })
+    end
+
+    def restricted?(property)
+      flags_of(property).any?
+    end
+
     def hidden_in(profile, ability, work)
       profile.to_h.fetch('properties', {}).filter_map do |key, property|
         next unless property.is_a?(Hash)
 
-        flags = Array(property['indexing']) + %w[admin_only editor_only].select { |flag| property[flag] }
+        flags = flags_of(property)
         hidden = (flags.include?('admin_only') && !ability.admin?) ||
                  (flags.include?('editor_only') && !ability.can?(:edit, work))
         property.fetch('name', key).to_sym if hidden

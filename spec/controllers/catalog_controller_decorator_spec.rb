@@ -112,6 +112,28 @@ RSpec.describe CatalogController do
     end
   end
 
+  context 'when the profile flags a property admin_only at its top level rather than in indexing' do
+    let(:profile) do
+      super().tap do |grown|
+        grown['properties']['retention_note'] = { 'available_on' => { 'class' => ['GenericWorkResource'] }, 'admin_only' => true,
+                                                  'indexing' => %w[retention_note_tesim retention_note_sim facetable],
+                                                  'view' => { 'html_dl' => true } }
+      end
+    end
+
+    it 'gives it no search results column' do
+      expect(config.index_fields.keys).not_to include('retention_note_tesim')
+    end
+
+    it 'gives it no facet' do
+      expect(config.facet_fields.keys).not_to include('retention_note_sim')
+    end
+
+    it 'leaves it out of keyword search' do
+      expect(config.search_fields['all_fields'].solr_parameters[:qf].split).not_to include('retention_note_tesim')
+    end
+  end
+
   describe 'reloading the decorator, as to_prepare does on every dev reload' do
     it 'does not raise' do
       expect { load HykuKnapsack::Engine.root.join('app', 'controllers', 'catalog_controller_decorator.rb').to_s }.not_to raise_error

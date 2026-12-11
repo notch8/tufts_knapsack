@@ -3,12 +3,14 @@
 # OVERRIDE Hyku
 #   - leave the search result fields to the M3 profile
 #   - serve a Solr document's JSON at /catalog/:id to admins only
+#   - keep a property flagged admin_only or editor_only at its top level out of the catalog, as
+#     Hyrax does for one flagged in indexing, until Hyrax's catalog reads both as the show page does
 #   - until Hyrax includes https://github.com/samvera/hyrax/pull/7816 and Tufts turns on its
 #     separate_profile_views feature:
 #     - keep the properties the profile hides from search results in keyword search
 #     - leave a property with no view options out of search results, as the show page does
 module CatalogControllerDecorator
-  RESTRICTED = %w[admin_only editor_only].freeze
+  INDEXING_DIRECTIVES = %w[stored_searchable facetable admin_only editor_only].freeze
 
   module ClassMethods
     # OVERRIDE Hyrax: a property the profile hides from search results also leaves keyword search,
@@ -20,6 +22,7 @@ module CatalogControllerDecorator
         profile = Hyrax::FlexibleSchema.current_version
         CatalogControllerDecorator.search_profile_properties_by_keyword(config, profile)
         CatalogControllerDecorator.leave_viewless_properties_out_of_results(config, profile)
+        CatalogControllerDecorator.leave_restricted_properties_out(config, profile)
       end
     end
   end
@@ -40,7 +43,7 @@ module CatalogControllerDecorator
       properties_of(profile).flat_map do |key, property|
         indexing = Array(property['indexing'])
         field = text_field(key, property)
-        next [] if indexing.intersect?(RESTRICTED)
+        next [] if HykuKnapsack::RestrictedProperties.restricted?(property)
         next [] unless indexing.include?('stored_searchable') || indexing.include?(field)
 
         labeled?(property) && indexing.include?(field) ? [field, Hyrax::ControlledVocabularyFieldValues.label_key(field)] : [field]
@@ -54,7 +57,27 @@ module CatalogControllerDecorator
       (viewless.map { |key, property| text_field(key, property) } - shown).each { |field| config.index_fields.delete(field) }
     end
 
+    # OVERRIDE Hyrax: its catalog builder reads admin_only and editor_only only from indexing
+    def leave_restricted_properties_out(config, profile)
+      restricted = properties_of(profile).select { |_key, property| HykuKnapsack::RestrictedProperties.restricted?(property) }
+      fields = restricted.flat_map { |key, property| solr_fields_of(key, property) }.uniq
+
+      solr_parameters = config.search_fields['all_fields'].solr_parameters
+      solr_parameters[:qf] = (solr_parameters[:qf].split - fields).join(' ')
+      fields.each do |field|
+        config.index_fields.delete(field)
+        config.facet_fields.delete(field)
+      end
+    end
+
     private
+
+    # The fields Hyrax's catalog builder removes for a property flagged in indexing.
+    def solr_fields_of(key, property)
+      name = property.fetch('name', key)
+      fields = ["#{name}_tesim", "#{name}_sim"] | (Array(property['indexing']) - INDEXING_DIRECTIVES)
+      fields | fields.map { |field| Hyrax::ControlledVocabularyFieldValues.label_key(field) }
+    end
 
     def properties_of(profile)
       properties = profile.is_a?(Hash) ? profile.fetch('properties', {}) : {}
