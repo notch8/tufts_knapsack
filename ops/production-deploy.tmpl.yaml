@@ -6,12 +6,11 @@ knapsack:
   host: tufts-knapsack-production.notch8.cloud
   contactEmail: support@notch8.com
   initialAdminEmail: admin@example.com
-  # Set once notch8-ops creates the `repository-production` bucket: <cluster>-repository-production-<account id>.
-  repositoryS3Bucket: REPLACE_REPOSITORY_BUCKET
+  repositoryS3Bucket: tufts-production-repository-production-559021623471
   # One per Solr node, so losing a node doesn't take a tenant's search down.
   solrCollectionReplicas: 3
   smtp:
-    enabled: true
+    enabled: false # until SMTP_PASSWORD is in 1Password and tufts-knapsack-env (notch8-ops#891)
     address: smtp.sendgrid.net
     domain: notch8.cloud
     port: 587
