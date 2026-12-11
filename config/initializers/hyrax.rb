@@ -21,6 +21,10 @@ Rails.application.config.after_initialize do
     config.schema_loader_config_search_paths.unshift(HykuKnapsack::Engine.root) \
       if config.respond_to?(:schema_loader_config_search_paths)
 
+    # OVERRIDE Hyku to register only the work types in config/work_types.yml
+    config.instance_variable_get(:@registered_concerns).clear
     HykuKnapsack.work_types.each { |type| config.register_curation_concern type }
   end
+
+  HykuKnapsack::ReseedValidChildConcerns.call
 end
