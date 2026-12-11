@@ -43,7 +43,7 @@ module CatalogControllerDecorator
         next [] if indexing.intersect?(RESTRICTED)
         next [] unless indexing.include?('stored_searchable') || indexing.include?(field)
 
-        labeled?(property) ? [field, Hyrax::ControlledVocabularyFieldValues.label_key(field)] : [field]
+        labeled?(property) && indexing.include?(field) ? [field, Hyrax::ControlledVocabularyFieldValues.label_key(field)] : [field]
       end.uniq
     end
 
@@ -71,6 +71,8 @@ module CatalogControllerDecorator
       sources = property['controlled_values'].is_a?(Hash) ? Array(property['controlled_values']['sources']) : []
       source = sources.map { |candidate| candidate.to_s.strip }.find { |candidate| candidate.present? && !candidate.casecmp?('null') }
       source.present? && Hyrax.config.controlled_vocabulary_label_service.resolvable?(source)
+    rescue StandardError
+      false
     end
   end
 

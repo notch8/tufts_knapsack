@@ -86,6 +86,29 @@ RSpec.describe CatalogController do
       it 'leaves out labels nothing writes, for a vocabulary that does not resolve' do
         expect(qf).not_to include('shelf_mark_label_tesim')
       end
+
+      context 'when one is indexed only as stored_searchable' do
+        let(:profile) do
+          super().tap do |grown|
+            grown['properties']['usage_license']['indexing'] = ['stored_searchable']
+          end
+        end
+
+        it 'leaves out its labels, which Hyrax writes only for a literal _tesim field' do
+          expect(qf).not_to include('usage_license_label_tesim')
+        end
+      end
+
+      context 'when the vocabulary label service raises' do
+        before do
+          allow(Hyrax.config.controlled_vocabulary_label_service).to receive(:resolvable?).and_raise(StandardError, 'vocabulary down')
+        end
+
+        it 'still searches the properties, without their labels' do
+          expect(qf).to include('usage_license_tesim')
+          expect(qf).not_to include('usage_license_label_tesim')
+        end
+      end
     end
   end
 
