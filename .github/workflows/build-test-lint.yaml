@@ -31,7 +31,7 @@ jobs:
     uses: notch8/actions/.github/workflows/build.yaml@v1.0.17
     secrets: inherit
     with:
-      components: '["web","worker","solr","nginx"]'
+      components: '["web","worker","nginx"]'
 
   # The knapsack's Gemfile.lock is not committed; starting it from Hyku's keeps
   # the gem versions the ones Hyku deploys with instead of the newest that resolve.
