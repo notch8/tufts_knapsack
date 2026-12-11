@@ -1,5 +1,9 @@
 # How to Contribute
 
+**Working on Tufts Hyku?** Start with [Contributing in the README](../README.md#contributing): the
+branch and pull request process, what we merge, and whether a change belongs here or upstream. The
+Samvera guidelines below apply to changes you take upstream.
+
 We want your help to make the Samvera community great. There are a few guidelines
 that we need contributors to follow so that we can have a chance of
 keeping on top of things.
