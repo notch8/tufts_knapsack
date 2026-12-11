@@ -9,6 +9,14 @@ knapsack:
   repositoryS3Bucket: tufts-staging-repository-staging-559021623471
   smtp:
     enabled: false
+  # Traces to the cluster's SigNoz collector.
+  extraEnvVars:
+    - name: OTEL_EXPORTER_OTLP_ENDPOINT
+      value: http://signoz-tufts-staging-otel-collector.signoz.svc.cluster.local:4318
+    - name: OTEL_RESOURCE_ATTRIBUTES
+      value: deployment.environment=staging
+    - name: OTEL_RUBY_INSTRUMENTATION_RACK_CONFIG_OPTS
+      value: untraced_endpoints=/healthz
 
 replicaCount: 2
 
