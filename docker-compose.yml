@@ -60,7 +60,8 @@ services:
   # 9.10 because 9.11 removed in-process Tika extraction, which Hyku's
   # solrconfig.xml still registers, so 9.11 refuses to create the core.
   solr:
-    image: solr:9.10
+    # Keep in sync with notch8-ops solr-cloud chart's solrImage.tag.
+    image: solr:9.10.1
     environment:
       - OOM=script
       - SOLR_ADMIN_USER=solr
@@ -74,7 +75,8 @@ services:
       - VIRTUAL_PORT=8983
       - VIRTUAL_HOST=solr.hyku.test
       # solrconfig.xml's cache classes default to solr.search.{FastLRU,LRU}Cache, removed in Solr 9.
-      - SOLR_OPTS=-Dsolr.config.lib.enabled=true -Dsolr.filterCache.class=solr.CaffeineCache -Dsolr.queryResultCache.class=solr.CaffeineCache -Dsolr.documentCache.class=solr.CaffeineCache
+      # hyku.english.stemmer turns on full English stemming. Keep in sync with notch8-ops clients/tufts/*/solr-cloud extraSolrOpts or dev/test and deployed search diverge.
+      - SOLR_OPTS=-Dsolr.config.lib.enabled=true -Dsolr.filterCache.class=solr.CaffeineCache -Dsolr.queryResultCache.class=solr.CaffeineCache -Dsolr.documentCache.class=solr.CaffeineCache -Dhyku.english.stemmer=solr.PorterStemFilterFactory
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.solr-${APP_NAME}.tls=true"
