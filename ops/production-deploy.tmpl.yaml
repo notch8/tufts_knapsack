@@ -9,6 +9,7 @@ knapsack:
   # Set once notch8-ops creates the `repository-production` bucket: <cluster>-repository-production-<account id>.
   repositoryS3Bucket: REPLACE_REPOSITORY_BUCKET
   smtp:
+    enabled: true
     address: smtp.sendgrid.net
     domain: notch8.cloud
     port: 587
@@ -34,7 +35,7 @@ podAnnotations:
 # ever runs, so it dies under `set -e` against a genuinely empty database.
 # Host/user/db are hardcoded, not $DB_HOST-style: this container gets no env
 # from the chart, and envsubst blanks any $VARNAME with no matching CI secret.
-# The password comes from the chart's own Secret so it stays out of the pod's command line.
+# The password comes from the tufts-knapsack-env Secret so it stays out of the pod's command line.
 dbPreSetupInitContainer:
   - name: ensure-schema-migrations
     image: "ghcr.io/$REPO_LOWER/web:$TAG"
@@ -42,7 +43,7 @@ dbPreSetupInitContainer:
       - name: PGPASSWORD
         valueFrom:
           secretKeyRef:
-            name: tufts-knapsack-production-hyrax
+            name: tufts-knapsack-env
             key: DB_PASSWORD
     command:
       - sh

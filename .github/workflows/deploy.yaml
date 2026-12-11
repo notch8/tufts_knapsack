@@ -1,8 +1,7 @@
 name: "Deploy"
 # Deploys the commit Build Test Lint tested once it passes: a push to main deploys dev, staging
-# deploys staging, production deploys production. Automatic deploys wait for the DEPLOY_ENABLED repo
-# variable, so they stay off until the deploy configs and cluster secrets land (#53). Run it by hand
-# to deploy a branch ad hoc or to roll back.
+# deploys staging, production deploys production. Run it by hand to deploy a branch ad hoc or to
+# roll back. Smoke checks run on dev and staging before and after each deploy.
 run-name: Deploy (${{ github.event.workflow_run.head_branch || github.ref_name }} -> ${{ inputs.environment || (github.event.workflow_run.head_branch == 'main' && 'dev') || github.event.workflow_run.head_branch }}) ${{ github.event.workflow_run.head_sha || github.sha }} by @${{ github.actor }}
 on:
   workflow_run:
@@ -31,7 +30,7 @@ on:
 
 jobs:
   determine-environment:
-    if: ${{ github.event_name == 'workflow_dispatch' || (vars.DEPLOY_ENABLED == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
     runs-on: ubuntu-latest
     outputs:
       environment: ${{ steps.set.outputs.environment }}
@@ -52,8 +51,34 @@ jobs:
             esac
           fi
 
-  deploy:
+  smoke-before:
     needs: determine-environment
+    if: ${{ needs.determine-environment.outputs.environment != 'production' }}
+    runs-on: ubuntu-latest
+    environment: ${{ needs.determine-environment.outputs.environment }}
+    timeout-minutes: 20
+    # Only saves page text for the diff; a site already down must not block the deploy that fixes it.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/scripts
+      - id: basic-auth
+        name: Read basic auth from the app's Secret
+        env:
+          KUBECONFIG_FILE: ${{ secrets.KUBECONFIG_FILE }}
+          NAMESPACE: tufts-knapsack-${{ needs.determine-environment.outputs.environment }}
+        run: .github/scripts/basic-auth-from-cluster.sh
+      - uses: notch8/actions/smoke@v1.0.20
+        with:
+          phase: before
+          tenants: https://demo.tufts-knapsack-${{ needs.determine-environment.outputs.environment }}.notch8.cloud
+          basic_auth_user: ${{ steps.basic-auth.outputs.user }}
+          basic_auth_password: ${{ steps.basic-auth.outputs.password }}
+
+  deploy:
+    needs: [determine-environment, smoke-before]
+    if: ${{ !cancelled() && needs.determine-environment.result == 'success' }}
     concurrency:
       group: deploy-${{ needs.determine-environment.outputs.environment }}
       cancel-in-progress: false
@@ -62,3 +87,25 @@ jobs:
     with:
       environment: ${{ needs.determine-environment.outputs.environment }}
 
+  smoke:
+    needs: [determine-environment, deploy]
+    if: ${{ needs.determine-environment.outputs.environment != 'production' }}
+    runs-on: ubuntu-latest
+    environment: ${{ needs.determine-environment.outputs.environment }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/scripts
+      - id: basic-auth
+        name: Read basic auth from the app's Secret
+        env:
+          KUBECONFIG_FILE: ${{ secrets.KUBECONFIG_FILE }}
+          NAMESPACE: tufts-knapsack-${{ needs.determine-environment.outputs.environment }}
+        run: .github/scripts/basic-auth-from-cluster.sh
+      - uses: notch8/actions/smoke@v1.0.20
+        with:
+          phase: after
+          tenants: https://demo.tufts-knapsack-${{ needs.determine-environment.outputs.environment }}.notch8.cloud
+          basic_auth_user: ${{ steps.basic-auth.outputs.user }}
+          basic_auth_password: ${{ steps.basic-auth.outputs.password }}
