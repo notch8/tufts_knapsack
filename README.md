@@ -346,6 +346,29 @@ Tufts and Notch8 developers both work here.
 This repository is public: never commit Tufts data, credentials, or internal hostnames. Test with
 made-up fixtures.
 
+### What we merge
+
+- **Tests for new behavior.** A spec that fails without the change; a request or feature spec for
+  anything a person clicks.
+- **Accessible pages.** Changed pages meet WCAG 2.1 AA (SOW UX-1). Run axe on them before asking for
+  review.
+- **Matches the requirement.** When the issue names an SOW ID, such as "(SOW Dis-1)", the change meets
+  that requirement's acceptance criterion in Exhibit B. Tufts checks it in production.
+- **Stays upgradable.** Prefer configuration and the metadata profile over code. Never edit the
+  `hyrax-webapp` submodule; override it here with an `OVERRIDE` comment (see
+  [Fix it upstream first](#fix-it-upstream-first)).
+
+### Here or upstream?
+
+Decide before you start, and note the answer on the issue:
+
+1. **Would another Hyku site want it?** Open the pull request against
+   [samvera/hyku](https://github.com/samvera/hyku) or the gem. Put new behavior behind a setting that
+   is off by default, so existing sites don't change when they upgrade. Override here only until it
+   is released, with an `OVERRIDE` comment saying when to remove it.
+2. **Tufts only** (branding, Tufts' metadata profile, the MIRA migration)? Build it here.
+3. **Not sure?** Ask on the issue and tag the Notch8 tech lead before writing code.
+
 ## License
 
 Available as open source under the terms of the [Apache 2.0](https://opensource.org/license/apache-2-0/) license.
