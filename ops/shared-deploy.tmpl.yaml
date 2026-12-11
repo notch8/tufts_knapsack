@@ -183,6 +183,9 @@ extraEnvVars: |-
     value: {{ .Values.knapsack.smtp.userName | quote }}
   - name: SMTP_STARTTLS
     value: {{ .Values.knapsack.smtp.starttls | quote }}
+  # Replicas per tenant collection, read when the collection is created; existing collections need ADDREPLICA.
+  - name: SOLR_COLLECTION_REPLICAS
+    value: {{ .Values.knapsack.solrCollectionReplicas | quote }}
   - name: TEST_USER_EMAIL
     value: user@example.com
   - name: VALKYRIE_ID_TYPE
@@ -195,6 +198,7 @@ extraEnvVars: |-
 knapsack:
   # The tufts-production cluster's region in notch8-ops.
   repositoryS3Region: us-east-1
+  solrCollectionReplicas: 1
 
 worker:
   # Long enough for in-flight jobs (imports, derivatives) to finish on scale-down and rollout (chart default is 30s).
