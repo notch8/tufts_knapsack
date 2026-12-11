@@ -290,9 +290,15 @@ changed upstream before merging.
 
 ## Deploying
 
-Tufts runs loose until go-live, modeled on UTK before its launch: no approvals, no required checks,
-and no promotion PRs, so the team can iterate quickly. The locked-down flow arrives at go-live
+Until go-live, anyone on the team can deploy to production by hand, with no approval: run
+**Actions > Deploy > Run workflow** and pick the environment. The locked-down release flow, with
+promotion PRs and approvals on deploys, arrives at go-live
 ([#3](https://github.com/notch8/tufts_knapsack/issues/3)).
+
+Code still goes through review. `main`, `staging` and `production` are protected the same way as
+HykuUP and Pals: changes land through a pull request with one approval and green CI (build, test,
+lint and the results report), merged with a merge commit. Anyone on the team can merge an approved
+pull request.
 
 | Branch | Environment |
 | --- | --- |
@@ -300,14 +306,15 @@ and no promotion PRs, so the team can iterate quickly. The locked-down flow arri
 | `staging` | staging |
 | `production` | production |
 
-- A push to any of those branches deploys automatically once Build Test Lint passes.
+- A merge into any of those branches deploys automatically once Build Test Lint passes.
 - On dev and staging, smoke checks from [notch8/actions](https://github.com/notch8/actions/tree/main/smoke) run against the
   demo tenant before and after the deploy. They read the basic auth login from the app's `tufts-knapsack-env` Secret
   through the deploy kubeconfig, so it lives only in 1Password.
 - To ship to production between pushes, run **Actions > Deploy > Run workflow** on `main` and pick
   `production`. Any branch can go to any environment this way, which is also how to roll back.
 - No environment requires approval. `main`, `staging` and `production` cannot be deleted or
-  force-pushed; nothing else is enforced.
+  force-pushed, and take changes only through an approved pull request with green CI. Other
+  branches are not protected.
 
 ### Deploy configuration
 
@@ -333,7 +340,8 @@ Tufts and Notch8 developers both work here.
 1. Pick or open an issue on the [board](https://github.com/orgs/notch8/projects/109).
 2. Branch from `main`, named after the issue: `i<issue number>-<short-summary>`.
 3. Open a pull request to `main` that says which issue it closes, and ask for a review.
-4. CI (Build Test Lint) must pass. Merging to `main` deploys to dev once deploys are on.
+4. It needs one approval and a green Build Test Lint run before it can merge. Merging to `main`
+   deploys to dev.
 
 This repository is public: never commit Tufts data, credentials, or internal hostnames. Test with
 made-up fixtures.
