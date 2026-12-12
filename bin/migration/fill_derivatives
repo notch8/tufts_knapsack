@@ -1,0 +1,28 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'optparse'
+require 'aws-sdk-s3'
+require_relative 'lib/migration'
+
+options = { out: File.join(Migration::WORK_DIR, 'out') }
+parser = OptionParser.new do |opts|
+  opts.banner = 'Usage: bin/migration/fill_derivatives BATCH_DIR --from s3://BUCKET/PREFIX [options]'
+  opts.on('--from URL', "MIRA's derivatives folder in the drop bucket") { |v| options[:from] = v }
+  opts.on('--pod CONTEXT/NAMESPACE/DEPLOYMENT', 'The web deployment to fill (default: the local web service)') { |v| options[:pod] = v }
+  opts.on('--out DIR', 'Where prepared sheets are (default tmp/migration/out)') { |v| options[:out] = v }
+  opts.on('--sheet CSV', 'A prepared sheet other than <out>/<batch>.csv, such as a --limit sheet') { |v| options[:sheet] = v }
+  opts.on('--dry-run', 'Report what would be filled, fill nothing') { options[:dry_run] = true }
+end
+parser.parse!
+abort parser.banner unless ARGV.size == 1 && File.directory?(ARGV.first) && options[:from]
+
+batch = Migration::Batch.read(ARGV.first)
+sheet = options[:sheet] || File.join(options[:out], "#{batch.name}.csv")
+abort "No prepared sheet at #{sheet}; run prepare_sheet first" unless File.exist?(sheet)
+
+ids = Migration.read_csv(sheet).select { |row| row['model'] == Migration::Transform::FILE_SET }.map { |row| row['source_identifier'] }
+fill = Migration::Fill.new(client: Aws::S3::Client.new, from: options[:from], app: Migration::Fill.app(options[:pod]),
+                           dry_run: options[:dry_run])
+puts fill.run(ids)
+exit 1 unless fill.ok?
