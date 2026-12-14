@@ -51,6 +51,9 @@ module.exports = async ({ github, context }) => {
   const upcoming = milestones.filter((m) => m.due_on && !pastDue(m)).slice(0, 2);
   const focus = [...overdue, ...upcoming];
   const focusNumbers = new Set(focus.map((m) => m.number));
+  // Next up holds only overdue work and the milestone due next; the one after it is a single Later line.
+  const nowNumbers = new Set([...overdue, ...upcoming.slice(0, 1)].map((m) => m.number));
+  const laterMilestone = upcoming[1];
   const inFocus = openIssues
     .filter((i) => i.milestone && focusNumbers.has(i.milestone.number))
     .sort((a, b) => new Date(a.milestone.due_on) - new Date(b.milestone.due_on));
@@ -99,6 +102,7 @@ module.exports = async ({ github, context }) => {
     const finish = [];
     const blocked = [];
     const next = [];
+    const later = [];
     for (const p of openPulls.filter((pr) => pr.user.login === person && (approvals.get(pr.number) || []).length)) {
       finish.push(`- Merge ${item(p)}: approved by ${approvals.get(p.number).join(', ')}`);
     }
@@ -111,11 +115,13 @@ module.exports = async ({ github, context }) => {
       if (hasLabel(i, 'Blocked')) blocked.push(`- ${item(i)}: ${await blockedReason(i)}`);
       else if (open) finish.push(`- ${item(i)}: ${open.draft ? 'draft' : 'in review'} ${ref(open)}${stale}`);
       else if (merged) finish.push(`- ${item(i)}: ${ref(merged)} merged; check on dev, then close or say what's left${stale}`);
-      else next.push(`- ${item(i)} (${i.milestone.title})`);
+      else if (nowNumbers.has(i.milestone.number)) next.push(`- ${item(i)} (${i.milestone.title})`);
+      else later.push(ref(i));
     }
     add('Finish', finish);
     add('Next up', next.length > NEXT_UP ? [...next.slice(0, NEXT_UP), `- and ${next.length - NEXT_UP} more`] : next);
     add('Blocked', blocked);
+    if (later.length) section.push(`Later, in ${laterMilestone.title}: ${later.join(', ')}`, '');
     if (section.length) lines.push(`## ${person}`, '', ...section);
   }
 
