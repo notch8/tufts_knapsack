@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'csv'
+require 'uri'
 require 'yaml'
 
 module Migration
@@ -33,4 +34,5 @@ require_relative 'migration/report'
 require_relative 'migration/slice'
 require_relative 'migration/copy'
 require_relative 'migration/copy_log'
+require_relative 'migration/profile_loading'
 require_relative 'migration/profile_check'

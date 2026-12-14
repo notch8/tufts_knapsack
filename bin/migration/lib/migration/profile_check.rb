@@ -5,31 +5,16 @@ module Migration
   # a missing required field, a second value in a single-value field, or a value outside a controlled
   # list would otherwise import quietly, since the migration factory skips validation.
   class ProfileCheck
+    extend ProfileLoading
+
     # Sources Hyku looks up outside the app: their terms can't be listed, so they go unchecked.
     REMOTE_SOURCES = %w[discogs fast geonames mesh].freeze
+    # Bulkrax's qa_controlled_properties: it adds a missing trailing slash and tries the other scheme, never strips one.
+    URI_LENIENT_FIELDS = %w[rights_statement license].freeze
 
-    # @param vocabularies_dir [String, nil] lists exported from Dashboard > Controlled vocabularies, as
-    #   `<source_key>.csv` or `.yml`; like Hyku, a database list wins over a config file of the same name
-    def self.load(profile_path, authorities_dir, vocabularies_dir = nil)
-      profile = YAML.safe_load_file(profile_path, aliases: true)
-      authorities = Dir[File.join(authorities_dir, '*.yml')].to_h { |path| [File.basename(path, '.yml'), yaml_ids(path)] }
-      authorities.merge!(exported(vocabularies_dir)) if vocabularies_dir
-      new(profile['properties'], authorities)
-    end
-
-    def self.exported(dir)
-      Dir[File.join(dir, '*.{csv,yml}')].to_h do |path|
-        ids = path.end_with?('.csv') ? Migration.read_csv(path).map { |row| row['id'] } : yaml_ids(path)
-        [File.basename(path, '.*'), ids]
-      end
-    end
-
-    def self.yaml_ids(path)
-      Array(YAML.safe_load_file(path)['terms']).map { |term| term['id'] }
-    end
-
-    def initialize(properties, authorities, mapping: MAPPING)
+    def initialize(properties, authorities, mapping: MAPPING, aliases: {})
       @properties = properties
+      @aliases = aliases.select { |_column, field| properties.key?(field) }
       @authorities = authorities
       @classes = mapping.fetch('profile_classes', {})
       @import_columns = mapping.fetch('import_columns', [])
@@ -68,7 +53,9 @@ module Migration
       found = rows.flat_map do |row|
         fields(row).flat_map do |field, values|
           allowed = vocabulary(field)
-          allowed ? (values - allowed).map { |value| "#{row['source_identifier']} #{field}=#{value}" } : []
+          next [] unless allowed
+
+          values.reject { |value| allowed?(field, value, allowed) }.map { |value| "#{row['source_identifier']} #{field}=#{value}" }
         end
       end
       Migration.listed('NOT IN VOCABULARY', found)
@@ -83,10 +70,29 @@ module Migration
       Migration.listed('VOCABULARY NOT LOADED (export it from Dashboard > Controlled vocabularies into --vocabularies)', found)
     end
 
-    # A row's non-empty values by field, with `title_1`, `title_2` read as one `title` field.
+    def allowed?(field, value, allowed)
+      return allowed.include?(value) unless URI_LENIENT_FIELDS.include?(field)
+
+      allowed.include?(bulkrax_candidate(value)) || allowed.include?(scheme_swapped(bulkrax_candidate(value)))
+    end
+
+    # Mirrors Bulkrax's ImportBehavior#validate_value.
+    def bulkrax_candidate(value)
+      return value unless value.match?(URI::DEFAULT_PARSER.make_regexp)
+
+      value.end_with?('/') ? value : "#{value}/"
+    end
+
+    def scheme_swapped(value)
+      value.include?('https') ? value.sub('https', 'http') : value.sub('http', 'https')
+    end
+
+    # A row's non-empty values by field, with `title_1`, `title_2` read as one `title` field and aliased
+    # columns read as the field Bulkrax fills.
     def fields(row)
       row.each_with_object(Hash.new { |hash, key| hash[key] = [] }) do |(column, value), by_field|
-        by_field[column.sub(/_\d+\z/, '')] << value.strip unless value.to_s.strip.empty?
+        field = column.sub(/_\d+\z/, '')
+        by_field[@aliases.fetch(field, field)] << value.strip unless value.to_s.strip.empty?
       end
     end
 

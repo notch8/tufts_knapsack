@@ -114,4 +114,47 @@ RSpec.describe Migration::ProfileCheck do
       expect(check.stops([row(rights_statement: 'nope')])).to eq ['NOT IN VOCABULARY: 1 (w1 rights_statement=nope)']
     end
   end
+
+  it 'reads a column Bulkrax maps to another field as that field' do
+    properties['geographic_name'] = { 'available_on' => { 'class' => %w[GenericWorkResource] }, 'cardinality' => { 'maximum' => 1 } }
+    check = described_class.new(properties, authorities, mapping:, aliases: { 'geog_name' => 'geographic_name', 'source_identifier' => 'bulkrax_identifier' })
+    expect(check.stops([row(geog_name_1: 'Boston')])).to be_empty
+    expect(check.stops([row(geog_name_1: 'Boston', geog_name_2: 'Medford')])).to eq ['ONE VALUE ALLOWED: 1 (w1 geographic_name (2))']
+  end
+
+  it 'matches rights statement URIs the way Bulkrax does: adds a trailing slash and tries the other scheme' do
+    expect(stops(row(rights_statement: 'https://rightsstatements.org/vocab/NoC-US/1.0'))).to be_empty
+  end
+
+  it 'stops on a rights statement whose list id has no trailing slash, which Bulkrax can never match' do
+    authorities['rights_statements'] = ['http://example.org/rights.html']
+    expect(stops(row(rights_statement: 'http://example.org/rights.html')))
+      .to eq ['NOT IN VOCABULARY: 1 (w1 rights_statement=http://example.org/rights.html)']
+  end
+
+  it 'reads column aliases from the Bulkrax mappings, including nested objects' do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'mappings.rb')
+      File.write(path, <<~RUBY)
+        'geographic_name' => { from: ['geographic_name', 'geog_name'], split: true },
+        'path' => { from: ['redirect_path'], object: 'redirects', nested_attributes: true },
+      RUBY
+      expect(described_class.column_aliases(path)).to eq('geog_name' => 'geographic_name', 'redirect_path' => 'redirects')
+    end
+  end
+
+  it 'leaves out inactive terms, which Bulkrax rejects' do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'profile.yml'), { 'properties' => properties }.to_yaml)
+      FileUtils.mkdir_p(%W[#{dir}/authorities #{dir}/vocabularies])
+      File.write(File.join(dir, 'authorities/rights_statements.yml'),
+                 { 'terms' => [{ 'id' => 'retired', 'active' => false }, { 'id' => 'current' }] }.to_yaml)
+      check = described_class.load(File.join(dir, 'profile.yml'), File.join(dir, 'authorities'), bulkrax_mappings: File.join(dir, 'none.rb'))
+      expect(check.stops([row(rights_statement: 'retired')])).to eq ['NOT IN VOCABULARY: 1 (w1 rights_statement=retired)']
+      File.write(File.join(dir, 'vocabularies/rights_statements.csv'), "id,label,active\nretired,Retired,false\ncurrent,Current,true\n")
+      check = described_class.load(File.join(dir, 'profile.yml'), File.join(dir, 'authorities'), File.join(dir, 'vocabularies'))
+      expect(check.stops([row(rights_statement: 'current')])).to be_empty
+      expect(check.stops([row(rights_statement: 'retired')])).to eq ['NOT IN VOCABULARY: 1 (w1 rights_statement=retired)']
+    end
+  end
 end

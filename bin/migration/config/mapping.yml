@@ -42,7 +42,9 @@ import_columns:
   - source_identifier
   - model
   - parents
+  - children
   - file
+  - remote_files
   - sha1
   - visibility
   - visibility_during_embargo
