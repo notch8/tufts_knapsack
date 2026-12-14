@@ -19,7 +19,10 @@ jobs:
         with:
           sparse-checkout: .github/scripts
       - uses: actions/github-script@v7
+        env:
+          # GITHUB_TOKEN cannot read organization project boards: a token with read:project
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
         with:
           script: |
             const run = require('./.github/scripts/team-status.js');
-            await run({ github, context });
+            await run({ github, projects: getOctokit(process.env.PROJECT_TOKEN), context });
