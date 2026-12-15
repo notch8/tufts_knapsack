@@ -1,0 +1,33 @@
+# MIRA model => Hyku model. Pending the work type decision on notch8/tufts_knapsack#57.
+models:
+  Pdf: GenericWorkResource
+  Image: GenericWorkResource
+  ImageResource: GenericWorkResource
+  Audio: GenericWorkResource
+  Video: GenericWorkResource
+  GenericObject: GenericWorkResource
+  Collection: Collection
+  FileSet: FileSet
+
+# Not migrating (Nick H., notch8/tufts_knapsack#57). Their file sets are left out with them.
+excluded_models:
+  - Tei
+  - Rcr
+  - VotingRecord
+
+visibility:
+  tufts: authenticated
+
+visibility_columns:
+  - visibility
+  - visibility_during_embargo
+  - visibility_after_embargo
+  - visibility_during_lease
+  - visibility_after_lease
+
+# Depositor uids from the Fedora 3 migration that map to the migration user (Mike K., Dec 3).
+# System accounts seen in MIRA's user list (Dec 8); confirm with Mike.
+placeholder_depositors:
+  - migration
+  - batchuser
+  - fixtureloader

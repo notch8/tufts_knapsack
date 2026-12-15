@@ -1,0 +1,31 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'optparse'
+require 'fileutils'
+require 'aws-sdk-s3'
+require_relative 'lib/migration'
+
+options = { out: File.join(Migration::WORK_DIR, 'out'), threads: 8 }
+parser = OptionParser.new do |opts|
+  opts.banner = 'Usage: bin/migration/copy_originals BATCH_DIR --from s3://BUCKET/PREFIX --to s3://BUCKET [options]'
+  opts.on('--from URL', "Fedora's binary folder in the drop bucket") { |v| options[:from] = v }
+  opts.on('--to URL', 'The repository bucket') { |v| options[:to] = v }
+  opts.on('--out DIR', 'Where prepared sheets are (default tmp/migration/out)') { |v| options[:out] = v }
+  opts.on('--sheet CSV', 'A prepared sheet other than <out>/<batch>.csv, such as a --limit sheet') { |v| options[:sheet] = v }
+  opts.on('--threads N', Integer, 'Copies at once (default 8)') { |v| options[:threads] = v }
+  opts.on('--dry-run', 'Check the drop bucket and report, copy nothing') { options[:dry_run] = true }
+end
+parser.parse!
+abort parser.banner unless ARGV.size == 1 && File.directory?(ARGV.first) && options[:from] && options[:to]
+
+batch = Migration::Batch.read(ARGV.first)
+sheet = options[:sheet] || File.join(options[:out], "#{batch.name}.csv")
+abort "No prepared sheet at #{sheet}; run prepare_sheet first" unless File.exist?(sheet)
+
+log = Migration::CopyLog.new(File.join(options[:out], 'copies', "#{batch.name}.csv"))
+copy = Migration::Copy.new(client: Aws::S3::Client.new, log:, from: options[:from], to: options[:to],
+                           dry_run: options[:dry_run])
+copy.run(Migration::Copy.files(Migration.read_csv(sheet), batch.manifest), threads: options[:threads])
+puts copy
+exit 1 unless copy.ok?
