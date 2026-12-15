@@ -88,15 +88,9 @@ fits:
       memory: "1Gi"
       cpu: "250m"
 
+# The shared Valkey on tufts-staging; its URLs and REDIS_HOST come from the tufts-knapsack-env Secret (notch8-ops).
 redis:
-  master:
-    resources:
-      limits:
-        memory: "512Mi"
-        cpu: "100m"
-      requests:
-        memory: "256Mi"
-        cpu: "20m"
+  enabled: false
 
 externalPostgresql:
   database: tufts_knapsack_staging
