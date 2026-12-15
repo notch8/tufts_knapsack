@@ -17,6 +17,9 @@ knapsack:
       value: deployment.environment=staging
     - name: OTEL_RUBY_INSTRUMENTATION_RACK_CONFIG_OPTS
       value: untraced_endpoints=/healthz
+    # The worker's service-wait init container only sees env set here, not tufts-knapsack-env.
+    - name: REDIS_HOST
+      value: valkey.valkey.svc.cluster.local
 
 replicaCount: 2
 
