@@ -156,6 +156,8 @@ extraEnvVars: |-
     value: production
   - name: RAILS_LOG_TO_STDOUT
     value: "true"
+  - name: RAILS_LOG_FORMAT
+    value: json
   - name: RAILS_MAX_THREADS
     value: "5"
   - name: RAILS_SERVE_STATIC_FILES
