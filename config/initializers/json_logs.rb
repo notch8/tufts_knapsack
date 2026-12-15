@@ -11,4 +11,6 @@ if ENV['RAILS_LOG_FORMAT'] == 'json'
     # Query strings can carry search terms.
     lograge.custom_options = ->(event) { { path: event.payload[:path].to_s.split('?', 2).first } }
   end
+  # Job arguments are whole works, with titles and other metadata.
+  ActiveSupport.on_load(:active_job) { self.log_arguments = false }
 end

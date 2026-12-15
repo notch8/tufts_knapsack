@@ -8,6 +8,12 @@ RSpec.describe 'config/initializers/json_logs.rb' do
   let(:logger) { Logger.new(StringIO.new) }
   let(:lograge) { ActiveSupport::OrderedOptions.new }
 
+  around do |example|
+    log_arguments = ActiveJob::Base.log_arguments
+    example.run
+    ActiveJob::Base.log_arguments = log_arguments
+  end
+
   before do
     allow(ENV).to receive(:[]).and_call_original
     allow(Rails).to receive(:logger).and_return(logger)
@@ -18,6 +24,7 @@ RSpec.describe 'config/initializers/json_logs.rb' do
     allow(ENV).to receive(:[]).with('RAILS_LOG_FORMAT').and_return(nil)
     expect { load initializer }.not_to(change { logger.formatter })
     expect(lograge.enabled).to be_nil
+    expect(ActiveJob::Base.log_arguments).to be true
   end
 
   context 'with RAILS_LOG_FORMAT=json' do
@@ -33,6 +40,10 @@ RSpec.describe 'config/initializers/json_logs.rb' do
     it 'logs one hash per request through lograge' do
       expect(lograge.enabled).to be true
       expect(lograge.formatter).to be_a Lograge::Formatters::Raw
+    end
+
+    it 'stops logging job arguments' do
+      expect(ActiveJob::Base.log_arguments).to be false
     end
 
     it 'drops query strings from request paths' do
