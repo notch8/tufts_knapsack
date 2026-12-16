@@ -17,9 +17,6 @@ knapsack:
       value: deployment.environment=staging
     - name: OTEL_RUBY_INSTRUMENTATION_RACK_CONFIG_OPTS
       value: untraced_endpoints=/healthz
-    # The worker's service-wait init container only sees env set here, not tufts-knapsack-env.
-    - name: REDIS_HOST
-      value: valkey.valkey.svc.cluster.local
 
 replicaCount: 2
 
@@ -90,10 +87,6 @@ fits:
     requests:
       memory: "1Gi"
       cpu: "250m"
-
-# The shared Valkey on tufts-staging; its URLs and REDIS_HOST come from the tufts-knapsack-env Secret (notch8-ops).
-redis:
-  enabled: false
 
 externalPostgresql:
   database: tufts_knapsack_staging
