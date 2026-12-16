@@ -16,6 +16,18 @@ knapsack:
     port: 587
     userName: apikey
     starttls: true
+  # Traces to the SigNoz agent on the pod's own node; SigNoz itself runs on another cluster.
+  extraEnvVars:
+    - name: HOST_IP
+      valueFrom:
+        fieldRef:
+          fieldPath: status.hostIP
+    - name: OTEL_EXPORTER_OTLP_ENDPOINT
+      value: http://$(HOST_IP):4318
+    - name: OTEL_RESOURCE_ATTRIBUTES
+      value: deployment.environment=production
+    - name: OTEL_RUBY_INSTRUMENTATION_RACK_CONFIG_OPTS
+      value: untraced_endpoints=/healthz
 
 replicaCount: 2
 
