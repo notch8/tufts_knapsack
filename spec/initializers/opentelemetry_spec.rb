@@ -43,7 +43,7 @@ RSpec.describe 'config/initializers/opentelemetry.rb' do
     it 'keeps mail, SQL values and Redis commands out of spans' do
       expect(configurator).to have_received(:use_all).with(
         'OpenTelemetry::Instrumentation::ActionMailer' => { enabled: false },
-        'OpenTelemetry::Instrumentation::PG' => { db_statement: :obfuscate },
+        'OpenTelemetry::Instrumentation::PG' => { db_statement: :obfuscate, propagator: 'tracecontext' },
         'OpenTelemetry::Instrumentation::Redis' => { db_statement: :omit }
       )
     end

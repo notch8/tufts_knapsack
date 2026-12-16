@@ -16,7 +16,8 @@ if ENV['OTEL_EXPORTER_OTLP_ENDPOINT'].present?
     c.use_all(
       # Mail subjects can carry names.
       'OpenTelemetry::Instrumentation::ActionMailer' => { enabled: false },
-      'OpenTelemetry::Instrumentation::PG' => { db_statement: :obfuscate },
+      # traceparent SQL comments link Postgres log lines to their spans.
+      'OpenTelemetry::Instrumentation::PG' => { db_statement: :obfuscate, propagator: 'tracecontext' },
       'OpenTelemetry::Instrumentation::Redis' => { db_statement: :omit }
     )
   end
