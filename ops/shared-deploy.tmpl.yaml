@@ -86,6 +86,11 @@ ingress:
 # the Solr, Redis host, FITS and DB host variables from externalSolr*, redis and externalPostgresql values.
 # Secrets don't go here: they come from the tufts-knapsack-env Secret (solrExistingSecret below), and these entries would override it.
 extraEnvVars: |-
+  # hyrax or hyrax-worker, matching the service names SigNoz gives these pods' logs.
+  - name: OTEL_SERVICE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.labels['app.kubernetes.io/name']
   - name: BUNDLE_DISABLE_LOCAL_BRANCH_CHECK
     value: "true"
   - name: BUNDLE_LOCAL__HYKU_KNAPSACK

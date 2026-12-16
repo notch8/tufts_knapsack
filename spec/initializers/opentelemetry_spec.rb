@@ -30,8 +30,15 @@ RSpec.describe 'config/initializers/opentelemetry.rb' do
 
     after { processors.each(&:shutdown) }
 
-    it 'names the service' do
+    it 'names the service tufts-knapsack by default' do
       expect(configurator).to have_received(:service_name=).with('tufts-knapsack')
+    end
+
+    it 'names the service from OTEL_SERVICE_NAME' do
+      allow(ENV).to receive(:fetch).and_call_original
+      allow(ENV).to receive(:fetch).with('OTEL_SERVICE_NAME', 'tufts-knapsack').and_return('hyrax-worker')
+      load initializer
+      expect(configurator).to have_received(:service_name=).with('hyrax-worker')
     end
 
     it 'batches spans through the scrubbing OTLP exporter' do
