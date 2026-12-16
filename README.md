@@ -316,6 +316,8 @@ pull request.
   force-pushed, and take changes only through an approved pull request with green CI. Other
   branches are not protected.
 
+**Notch8 staff:** to look up logs and traces from a deployed environment, see `runbooks/signoz_mcp.md` in notch8-ops.
+
 ### Deploy configuration
 
 `bin/helm_deploy` deploys the [Hyrax Helm chart](https://github.com/samvera/hyrax/tree/main/chart/hyrax) with values from `ops/`: `shared-deploy.tmpl.yaml` holds what every environment shares, and `dev`, `staging` and `production` files hold only what differs. Lists in an environment file replace the shared list rather than merging with it.
