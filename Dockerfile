@@ -22,6 +22,8 @@ USER app
 ENV HOME=/app/samvera
 # This is specifically NOT $APP_PATH but the parent directory
 COPY --chown=1001:101 . /app/samvera
+# The Helm chart uploads the configset from this fixed path.
+RUN cp /app/samvera/solr/conf/solrconfig.xml /app/samvera/hyrax-webapp/solr/conf/solrconfig.xml
 ENV BUNDLE_LOCAL__HYKU_KNAPSACK=/app/samvera
 ENV BUNDLE_DISABLE_LOCAL_BRANCH_CHECK=true
 RUN bundle install --jobs "$(nproc)"
