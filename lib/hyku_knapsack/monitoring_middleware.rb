@@ -1,0 +1,54 @@
+# frozen_string_literal: true
+
+module HykuKnapsack
+  # GET /monitoring/metrics: Puma and GoodJob gauges in Prometheus text format, for in-cluster scraping.
+  class MonitoringMiddleware
+    PATH = '/monitoring/metrics'
+
+    PUMA_METRICS = {
+      backlog: 'Requests accepted but not yet assigned a thread',
+      running: 'Threads currently spawned',
+      pool_capacity: 'Additional requests this process could accept now (0 = saturated)',
+      max_threads: 'Configured maximum threads'
+    }.freeze
+
+    def initialize(app)
+      @app = app
+    end
+
+    def call(env)
+      return @app.call(env) unless env['PATH_INFO'] == PATH && env['REQUEST_METHOD'] == 'GET'
+
+      [200, { 'content-type' => 'text/plain; version=0.0.4' }, [(puma_metrics + good_job_metrics).join]]
+    end
+
+    private
+
+    def puma_metrics
+      stats = Puma.stats_hash
+      PUMA_METRICS.filter_map { |key, help| gauge("puma_#{key}", help, stats[key]) if stats.key?(key) }
+    end
+
+    def good_job_metrics
+      count, oldest = queued_jobs
+      [
+        gauge('good_job_queued_jobs', 'Jobs due to run that no worker has started', count),
+        gauge('good_job_queue_latency_seconds', 'How long the oldest queued job has been due', oldest ? (Time.current - oldest).round(1) : 0)
+      ]
+    rescue ActiveRecord::ActiveRecordError
+      # Puma's numbers matter most when the database is struggling.
+      []
+    end
+
+    # This runs outside the Rails executor, so the connection has to be returned here.
+    def queued_jobs
+      GoodJob::Job.connection_pool.with_connection do
+        GoodJob::Job.queued.pick(Arel.sql('COUNT(*)'), Arel.sql('MIN(scheduled_at)'))
+      end
+    end
+
+    def gauge(name, help, value)
+      "# HELP #{name} #{help}\n# TYPE #{name} gauge\n#{name} #{value}\n"
+    end
+  end
+end
