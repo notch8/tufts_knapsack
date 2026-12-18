@@ -88,16 +88,6 @@ fits:
       memory: "1Gi"
       cpu: "250m"
 
-redis:
-  master:
-    resources:
-      limits:
-        memory: "512Mi"
-        cpu: "100m"
-      requests:
-        memory: "256Mi"
-        cpu: "20m"
-
 externalPostgresql:
   database: tufts_knapsack_staging
 

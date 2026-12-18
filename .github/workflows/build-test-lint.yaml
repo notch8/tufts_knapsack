@@ -39,7 +39,7 @@ jobs:
     needs: build
     uses: notch8/actions/.github/workflows/test.yaml@v1.0.17
     with:
-      confdir: "/app/samvera/hyrax-webapp/solr/conf"
+      confdir: "/app/samvera/solr/conf"
       rspec_cmd: "cd .. && cp hyrax-webapp/Gemfile.lock Gemfile.lock && gem install semaphore_test_boosters && bundle && rspec_booster --job $CI_NODE_INDEX/$CI_NODE_TOTAL"
 
   lint:
