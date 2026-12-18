@@ -316,7 +316,7 @@ pull request.
   force-pushed, and take changes only through an approved pull request with green CI. Other
   branches are not protected.
 
-**Notch8 staff:** to look up logs and traces from a deployed environment, see `runbooks/signoz_mcp.md` in notch8-ops.
+**Notch8 staff:** to look up logs and traces from a deployed environment, see [runbooks/signoz_mcp.m in notch8-ops](https://github.com/notch8/notch8-ops/blob/main/runbooks/signoz_mcp.md).
 
 ### Deploy configuration
 
