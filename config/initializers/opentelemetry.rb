@@ -7,7 +7,7 @@ if ENV['OTEL_EXPORTER_OTLP_ENDPOINT'].present?
   require HykuKnapsack::Engine.root.join('lib', 'hyku_knapsack', 'otel_scrubbing_exporter').to_s
 
   OpenTelemetry::SDK.configure do |c|
-    c.service_name = 'tufts-knapsack'
+    c.service_name = ENV.fetch('OTEL_SERVICE_NAME', 'tufts-knapsack')
     c.add_span_processor(
       OpenTelemetry::SDK::Trace::Export::BatchSpanProcessor.new(
         HykuKnapsack::OtelScrubbingExporter.new(OpenTelemetry::Exporter::OTLP::Exporter.new)
@@ -16,7 +16,8 @@ if ENV['OTEL_EXPORTER_OTLP_ENDPOINT'].present?
     c.use_all(
       # Mail subjects can carry names.
       'OpenTelemetry::Instrumentation::ActionMailer' => { enabled: false },
-      'OpenTelemetry::Instrumentation::PG' => { db_statement: :obfuscate },
+      # traceparent SQL comments link Postgres log lines to their spans.
+      'OpenTelemetry::Instrumentation::PG' => { db_statement: :obfuscate, propagator: 'tracecontext' },
       'OpenTelemetry::Instrumentation::Redis' => { db_statement: :omit }
     )
   end

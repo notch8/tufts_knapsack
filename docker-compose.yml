@@ -74,9 +74,8 @@ services:
       - SOLR_HOST=solr
       - VIRTUAL_PORT=8983
       - VIRTUAL_HOST=solr.hyku.test
-      # solrconfig.xml's cache classes default to solr.search.{FastLRU,LRU}Cache, removed in Solr 9.
       # hyku.english.stemmer turns on full English stemming. Keep in sync with notch8-ops clients/tufts/*/solr-cloud extraSolrOpts or dev/test and deployed search diverge.
-      - SOLR_OPTS=-Dsolr.config.lib.enabled=true -Dsolr.filterCache.class=solr.CaffeineCache -Dsolr.queryResultCache.class=solr.CaffeineCache -Dsolr.documentCache.class=solr.CaffeineCache -Dhyku.english.stemmer=solr.PorterStemFilterFactory
+      - SOLR_OPTS=-Dsolr.config.lib.enabled=true -Dhyku.english.stemmer=solr.PorterStemFilterFactory
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.solr-${APP_NAME}.tls=true"
@@ -190,7 +189,7 @@ services:
       redis: {condition: service_started}
     command:
       - >
-        /app/samvera/bin/solrcloud-upload-configset.sh /app/samvera/hyrax-webapp/solr/conf &&
+        /app/samvera/bin/solrcloud-upload-configset.sh /app/samvera/solr/conf &&
         /app/samvera/bin/solrcloud-assign-configset.sh &&
         SOLR_COLLECTION_NAME=hydra-test /app/samvera/bin/solrcloud-assign-configset.sh &&
         bundle &&

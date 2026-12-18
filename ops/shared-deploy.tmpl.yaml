@@ -83,9 +83,14 @@ ingress:
     cert-manager.io/cluster-issuer: "letsencrypt-production-dns"
 
 # A template string, rendered by the chart for web and worker pods. The chart's own env ConfigMap already sets
-# the Solr, Redis host, FITS and DB host variables from externalSolr*, redis and externalPostgresql values.
+# the Solr, FITS and DB host variables from externalSolr* and externalPostgresql values.
 # Secrets don't go here: they come from the tufts-knapsack-env Secret (solrExistingSecret below), and these entries would override it.
 extraEnvVars: |-
+  # hyrax or hyrax-worker, matching the service names SigNoz gives these pods' logs.
+  - name: OTEL_SERVICE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.labels['app.kubernetes.io/name']
   - name: BUNDLE_DISABLE_LOCAL_BRANCH_CHECK
     value: "true"
   - name: BUNDLE_LOCAL__HYKU_KNAPSACK
@@ -156,10 +161,15 @@ extraEnvVars: |-
     value: production
   - name: RAILS_LOG_TO_STDOUT
     value: "true"
+  - name: RAILS_LOG_FORMAT
+    value: json
   - name: RAILS_MAX_THREADS
     value: "5"
   - name: RAILS_SERVE_STATIC_FILES
     value: "true"
+  # Also in tufts-knapsack-env, which the worker's service-wait init container doesn't load.
+  - name: REDIS_HOST
+    value: valkey.valkey.svc.cluster.local
   # Original files go to S3 instead of the uploads volume; credentials come from the AWS SDK's default chain (no keys in env).
   - name: REPOSITORY_S3_STORAGE
     value: "true"
@@ -239,21 +249,9 @@ fcrepo:
 
 postgresql:
   enabled: false
+# Each cluster runs its own Valkey; the URLs come from the tufts-knapsack-env Secret (notch8-ops).
 redis:
-  master:
-    # Keeps cluster-autoscaler scale-downs from evicting Redis.
-    podAnnotations:
-      cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
-  # Bitnami stopped publishing free images; bitnamilegacy keeps the chart's Redis pullable.
-  image:
-    repository: bitnamilegacy/redis
-    tag: 7.0.2-debian-11-r7
-  enabled: true
-  architecture: standalone
-  auth:
-    password: ""
-    existingSecret: tufts-knapsack-env
-    existingSecretPasswordKey: REDIS_PASSWORD
+  enabled: false
 solr:
   enabled: false
 
