@@ -25,15 +25,24 @@ module HykuKnapsack
     private
 
     def puma_metrics
-      stats = Puma.stats_hash
+      stats = puma_stats
       PUMA_METRICS.filter_map { |key, help| gauge("puma_#{key}", help, stats[key]) if stats.key?(key) }
+    end
+
+    # Puma.stats_hash raises NoMethodError until the launcher registers its stats, as under rake or a console.
+    def puma_stats
+      return {} unless defined?(Puma) && Puma.respond_to?(:stats_hash)
+
+      Puma.stats_hash
+    rescue NoMethodError
+      {}
     end
 
     def good_job_metrics
       count, oldest = queued_jobs
       [
-        gauge('good_job_queued_jobs', 'Jobs due to run that no worker has started', count),
-        gauge('good_job_queue_latency_seconds', 'How long the oldest queued job has been due', oldest ? (Time.current - oldest).round(1) : 0)
+        gauge('good_job_queued_jobs', 'Jobs due to run that no worker has started; the same on every web pod', count),
+        gauge('good_job_queue_latency_seconds', 'How long the oldest queued job has been due; the same on every web pod', oldest ? (Time.current - oldest).round(1) : 0)
       ]
     rescue ActiveRecord::ActiveRecordError
       # Puma's numbers matter most when the database is struggling.

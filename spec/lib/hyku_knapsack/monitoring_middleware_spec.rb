@@ -40,6 +40,14 @@ RSpec.describe HykuKnapsack::MonitoringMiddleware do
     expect(metrics).not_to include 'puma_pool_capacity'
   end
 
+  it 'still reports jobs when Puma has not registered its stats' do
+    allow(Puma).to receive(:stats_hash).and_raise(NoMethodError)
+
+    expect(get(described_class::PATH).first).to eq 200
+    expect(metrics).to include "good_job_queued_jobs 3\n"
+    expect(metrics).not_to include 'puma_'
+  end
+
   it 'reports how many jobs are waiting and for how long' do
     expect(metrics).to include "good_job_queued_jobs 3\n"
     expect(metrics[/^good_job_queue_latency_seconds (.+)$/, 1].to_f).to be_within(5).of(90)
