@@ -63,6 +63,27 @@ database (#124), and exits nonzero if anything is missing or fails. `--dry-run` 
 without copying; `--sheet` copies a `--limit` sheet's files; `--threads N` sets how many copies run
 at once (default 8).
 
+## Fill the derivatives
+
+Before importing a batch, fill the app's derivatives folder with MIRA's derivatives for its file
+sets. The import registers each derivative it finds there on its file set instead of generating it,
+and generates only the missing ones:
+
+```bash
+bin/migration/fill_derivatives tmp/migration/batches/001 --from s3://DROP_BUCKET/DERIVATIVES_FOLDER --dry-run
+bin/migration/fill_derivatives tmp/migration/batches/001 --from s3://DROP_BUCKET/DERIVATIVES_FOLDER --pod CONTEXT/NAMESPACE/DEPLOYMENT
+```
+
+It uses the same AWS profile and region as `copy_originals`, plus `kubectl` access to the cluster.
+Your machine presigns each file and the web container downloads it into its derivatives folder,
+which every web and worker pod shares, so the app never reads the drop bucket. Without `--pod` it
+fills the local stack's `web` service.
+
+Thumbnails, mp3, ogg and mp4 are filled at Hyrax's paths, keyed by the file set's MIRA id; HLS and
+PDF page images are not (#77). A file already there at the same size is skipped, so running it
+again fills only what is missing. It lists file sets with nothing to fill, which the import gives
+generated derivatives, and exits nonzero if any file fails. `--dry-run` reports without filling.
+
 ## Tests
 
 ```bash
