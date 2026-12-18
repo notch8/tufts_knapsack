@@ -5,13 +5,19 @@ require 'optparse'
 require 'fileutils'
 require_relative 'lib/migration'
 
-options = { out: File.join(Migration::WORK_DIR, 'out') }
+options = { out: File.join(Migration::WORK_DIR, 'out'),
+            profile: File.join(Migration::ROOT, 'config/metadata_profiles/m3_profile.yaml'),
+            authorities: File.join(Migration::ROOT, 'hyrax-webapp/config/authorities'),
+            vocabularies: File.join(Migration::WORK_DIR, 'vocabularies') }
 parser = OptionParser.new do |opts|
   opts.banner = 'Usage: bin/migration/prepare_sheet BATCH_DIR [options]'
   opts.on('--out DIR', 'Where prepared sheets go (default tmp/migration/out)') { |v| options[:out] = v }
   opts.on('--depositors CSV', 'uid,email pairs for mapping depositors') { |v| options[:depositors] = v }
   opts.on('--migration-user EMAIL', 'Depositor for placeholder uids') { |v| options[:migration_user] = v }
   opts.on('--limit N', Integer, 'Only the first N works, with everything under them') { |v| options[:limit] = v }
+  opts.on('--profile YAML', 'M3 profile to check against (default config/metadata_profiles/m3_profile.yaml)') { |v| options[:profile] = v }
+  opts.on('--authorities DIR', 'Controlled vocabularies (default hyrax-webapp/config/authorities)') { |v| options[:authorities] = v }
+  opts.on('--vocabularies DIR', 'Lists exported from the dashboard (default tmp/migration/vocabularies)') { |v| options[:vocabularies] = v }
 end
 parser.parse!
 abort parser.banner unless ARGV.size == 1 && File.directory?(ARGV.first)
@@ -25,6 +31,11 @@ target = File.join(out, "#{batch.name}#{"-first#{options[:limit]}" if options[:l
 known_ids = Dir[File.join(out, '*.csv')].reject { |path| path == target }
                                         .flat_map { |path| Migration.read_csv(path).map { |row| row['source_identifier'] } }
 stops = Migration::Preflight.new(transform, batch.manifest, known_ids:).stops
+if File.exist?(options[:profile])
+  stops += Migration::ProfileCheck.load(options[:profile], options[:authorities], options[:vocabularies]).stops(transform.rows)
+else
+  warn "No metadata profile at #{options[:profile]}; skipping the profile check"
+end
 puts Migration::Report.new(batch, transform, stops)
 exit 1 if stops.any?
 

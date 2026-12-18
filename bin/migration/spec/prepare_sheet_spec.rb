@@ -11,7 +11,7 @@ RSpec.describe 'bin/migration/prepare_sheet' do
   after { FileUtils.rm_rf(tmp) }
 
   def run(dir, *args)
-    Open3.capture2e(script, dir, '--out', out, *args)
+    Open3.capture2e(script, dir, '--out', out, '--profile', File.join(tmp, 'no-profile.yml'), *args)
   end
 
   def depositors
@@ -52,7 +52,7 @@ RSpec.describe 'bin/migration/prepare_sheet' do
     run(File.join(tmp, '000'))
     rows = [work('w1'), file_set('f1', 'w1'), work('w2'), work('c1', parent: 'w2'), file_set('f2', 'c1'), work('w3')]
     write_batch(File.join(tmp, '001'), rows)
-    _, status = Open3.capture2e(script, File.join(tmp, '001'), '--out', out, '--limit', '2', '--depositors', depositors)
+    _, status = run(File.join(tmp, '001'), '--limit', '2', '--depositors', depositors)
     expect(status).to be_success
     sheet = Migration.read_csv(File.join(out, '001-first2.csv'))
     expect(sheet.map { |row| row['source_identifier'] }).to eq %w[w1 f1 w2 c1 f2]
