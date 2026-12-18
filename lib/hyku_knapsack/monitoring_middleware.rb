@@ -41,8 +41,8 @@ module HykuKnapsack
     def good_job_metrics
       count, oldest = queued_jobs
       [
-        gauge('good_job_queued_jobs', 'Jobs due to run that no worker has started; the same on every web pod', count),
-        gauge('good_job_queue_latency_seconds', 'How long the oldest queued job has been due; the same on every web pod', oldest ? (Time.current - oldest).round(1) : 0)
+        gauge('good_job_queued_jobs', 'Jobs due to run that no worker has started (same on every web pod; use max() across pods)', count),
+        gauge('good_job_queue_latency_seconds', 'How long the oldest queued job has been due (same on every web pod; use max() across pods)', oldest ? (Time.current - oldest).round(1) : 0)
       ]
     rescue ActiveRecord::ActiveRecordError
       # Puma's numbers matter most when the database is struggling.
