@@ -71,9 +71,11 @@ module MigrationProfiling
     totals[:sql_ms] += event.duration
   end
 
+  # Jobs run inline by another job (perform_now) get their own context; the outer job's is restored after.
   def around_job(job, &)
+    outer = Thread.current[:migration_profiling]
     start_wall = Time.now.utc
-    Thread.current[:migration_profiling] = {
+    ctx = Thread.current[:migration_profiling] = {
       stack: [], sql_count: 0, sql_ms: 0.0,
       paths: Hash.new { |h, k| h[k] = { count: 0, ms: 0.0, sql_count: 0, sql_ms: 0.0 } }
     }
@@ -87,13 +89,13 @@ module MigrationProfiling
       error = e.class.name
       raise
     ensure
-      finish(job, start_wall, clock - start, error)
+      Thread.current[:migration_profiling] = outer
+      finish(job, ctx, start_wall, clock - start, error)
     end
   end
 
-  def finish(job, start_wall, duration, error)
-    ctx = context
-    Thread.current[:migration_profiling] = nil
+  # Never lets a profiling failure fail or retry the job.
+  def finish(job, ctx, start_wall, duration, error)
     base = { job: job.class.name, job_id: job.job_id, arg: simple_arg(job) }
     write(base.merge(type: 'job', ms: duration.round(2), wait_ms: wait_ms(job, start_wall), error:,
                      executions: job.executions, sql_count: ctx[:sql_count], sql_ms: ctx[:sql_ms].round(2)))
@@ -101,6 +103,8 @@ module MigrationProfiling
       write(base.merge(type: 'span', path:, count: t[:count], ms: t[:ms].round(2),
                        sql_count: t[:sql_count], sql_ms: t[:sql_ms].round(2)))
     end
+  rescue StandardError => e
+    Rails.logger.warn("migration profiling: #{e.class}: #{e.message}")
   end
 
   def simple_arg(job)
