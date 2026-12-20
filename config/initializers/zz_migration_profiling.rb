@@ -77,6 +77,8 @@ module MigrationProfiling
       stack: [], sql_count: 0, sql_ms: 0.0,
       paths: Hash.new { |h, k| h[k] = { count: 0, ms: 0.0, sql_count: 0, sql_ms: 0.0 } }
     }
+    # A start line lets the report count jobs killed before they finished (e.g. OOMKilled).
+    write(type: 'start', job: job.class.name, job_id: job.job_id)
     start = clock
     error = nil
     begin
