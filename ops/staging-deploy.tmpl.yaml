@@ -79,7 +79,7 @@ worker:
   resources:
     limits:
       memory: "6Gi"
-      cpu: "1000m"
+      cpu: "1500m" # production's limit, for profiling
     requests:
       memory: "3Gi"
       cpu: "100m"
