@@ -82,7 +82,7 @@ worker:
       cpu: "1500m" # production's limit, for profiling
     requests:
       memory: "3Gi"
-      cpu: "100m"
+      cpu: "1250m" # production's request, so each worker replica gets its own CPU
 
 fits:
   resources:
