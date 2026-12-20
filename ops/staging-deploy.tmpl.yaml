@@ -17,6 +17,11 @@ knapsack:
       value: deployment.environment=staging
     - name: OTEL_RUBY_INSTRUMENTATION_RACK_CONFIG_OPTS
       value: untraced_endpoints=/healthz
+    # Import profiling (config/initializers/zz_migration_profiling.rb); not for merge.
+    - name: MIGRATION_PROFILING
+      value: "1"
+    - name: MIGRATION_PROFILING_LOG_DIR
+      value: /app/samvera/hyrax-webapp/tmp/imports/migration_profiling
 
 replicaCount: 2
 
