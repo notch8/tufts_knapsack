@@ -9,6 +9,9 @@ knapsack:
   repositoryS3Bucket: tufts-staging-repository-staging-559021623471
   smtp:
     enabled: false
+  scaling:
+    worker:
+      maxReplicas: 4
   # Traces to the cluster's SigNoz collector.
   extraEnvVars:
     - name: OTEL_EXPORTER_OTLP_ENDPOINT

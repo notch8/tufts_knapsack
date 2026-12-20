@@ -209,11 +209,18 @@ knapsack:
   # The tufts-production cluster's region in notch8-ops.
   repositoryS3Region: us-east-1
   solrCollectionReplicas: 1
+  scaling:
+    worker:
+      maxReplicas: 2
+      # Set to pin the worker count (e.g. for a profiling run); KEDA stops scaling until it's removed.
+      pausedReplicas: null
 
 worker:
   # Long enough for in-flight jobs (imports, derivatives) to finish on scale-down and rollout (chart default is 30s).
+  # bin/worker's --shutdown-timeout (10500s) stays under it.
   terminationGracePeriodSeconds: 10800
-  replicaCount: 1
+  # KEDA owns the replica count (ScaledObject in extraDeploy below); keeps deploys from resetting it.
+  externallyScaled: true
   extraVolumeMounts: *volMounts
   extraVolumes:
     - name: tmp
@@ -238,6 +245,60 @@ podSecurityContext:
   runAsGroup: 101
   fsGroup: 101
   fsGroupChangePolicy: "OnRootMismatch"
+
+extraDeploy:
+  # KEDA is installed per cluster by notch8-ops.
+  - apiVersion: keda.sh/v1alpha1
+    kind: TriggerAuthentication
+    metadata:
+      name: '{{ include "hyrax.fullname" . }}-good-job-db'
+    spec:
+      secretTargetRef:
+        - parameter: password
+          name: tufts-knapsack-env
+          key: DB_PASSWORD
+  # One worker per GOOD_JOB_MAX_THREADS (default 5) jobs queued or running, so pods running jobs aren't scaled away.
+  - |-
+    apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    metadata:
+      name: {{ include "hyrax.fullname" . }}-worker
+      {{- with .Values.knapsack.scaling.worker.pausedReplicas }}
+      annotations:
+        autoscaling.keda.sh/paused-replicas: {{ . | quote }}
+      {{- end }}
+    spec:
+      scaleTargetRef:
+        name: {{ include "hyrax.fullname" . }}-worker
+      minReplicaCount: 1
+      maxReplicaCount: {{ .Values.knapsack.scaling.worker.maxReplicas }}
+      pollingInterval: 30
+      advanced:
+        horizontalPodAutoscalerConfig:
+          behavior:
+            scaleDown:
+              stabilizationWindowSeconds: 900
+              policies:
+                - type: Pods
+                  value: 1
+                  periodSeconds: 300
+      triggers:
+        - type: postgresql
+          # Cache the count for pollingInterval; uncached, the HPA re-runs the query every ~15s.
+          useCachedMetrics: true
+          metadata:
+            host: {{ .Values.externalPostgresql.host }}
+            port: "5432"
+            userName: {{ .Values.externalPostgresql.username }}
+            dbName: {{ .Values.externalPostgresql.database }}
+            sslmode: require
+            targetQueryValue: {{ .Values.knapsack.goodJobMaxThreads | default 5 | quote }}
+            query: >-
+              SELECT count(*) FROM good_jobs
+              WHERE finished_at IS NULL
+              AND COALESCE(scheduled_at, created_at) <= now()
+          authenticationRef:
+            name: {{ include "hyrax.fullname" . }}-good-job-db
 
 embargoRelease:
   enabled: false
