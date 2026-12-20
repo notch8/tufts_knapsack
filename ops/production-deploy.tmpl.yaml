@@ -19,6 +19,8 @@ knapsack:
   scaling:
     worker:
       maxReplicas: 4
+    auxiliaryWorker:
+      maxReplicas: 2
   # Traces to the SigNoz agent on the pod's own node; SigNoz itself runs on another cluster.
   extraEnvVars:
     - name: HOST_IP
@@ -85,6 +87,10 @@ ingress:
       secretName: tufts-knapsack-production-tls
 
 worker:
+  # GOOD_JOB_QUEUES=-auxiliary; kept out of extraEnvVars so the auxiliary worker can set its own.
+  extraEnvFrom:
+    - configMapRef:
+        name: tufts-knapsack-production-hyrax-worker-queues
   resources:
     limits:
       memory: "6Gi"
@@ -92,6 +98,16 @@ worker:
     requests:
       memory: "3Gi"
       cpu: "1250m"
+
+# A/V transcodes; one per pod. A guess sized like UTK's, before any Tufts A/V has run.
+workerAuxiliary:
+  resources:
+    limits:
+      memory: "8Gi"
+      cpu: "2000m"
+    requests:
+      memory: "6Gi"
+      cpu: "1500m"
 
 fits:
   resources:

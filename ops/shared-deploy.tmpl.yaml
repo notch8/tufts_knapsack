@@ -214,6 +214,8 @@ knapsack:
       maxReplicas: 2
       # Set to pin the worker count (e.g. for a profiling run); KEDA stops scaling until it's removed.
       pausedReplicas: null
+    auxiliaryWorker:
+      maxReplicas: 1
 
 worker:
   # Long enough for in-flight jobs (imports, derivatives) to finish on scale-down and rollout (chart default is 30s).
@@ -246,6 +248,18 @@ podSecurityContext:
   fsGroup: 101
   fsGroupChangePolicy: "OnRootMismatch"
 
+# Worker for the `auxiliary` queue (Hyku's A/V derivatives): one job per pod, 0 pods when idle.
+# The Deployment is in extraDeploy below; it shares the worker's image, volumes and pod security context.
+workerAuxiliary:
+  terminationGracePeriodSeconds: 10800
+  resources:
+    limits:
+      memory: "6Gi"
+      cpu: "1500m"
+    requests:
+      memory: "1Gi"
+      cpu: "100m"
+
 extraDeploy:
   # KEDA is installed per cluster by notch8-ops.
   - apiVersion: keda.sh/v1alpha1
@@ -258,6 +272,7 @@ extraDeploy:
           name: tufts-knapsack-env
           key: DB_PASSWORD
   # One worker per GOOD_JOB_MAX_THREADS (default 5) jobs queued or running, so pods running jobs aren't scaled away.
+  # Excludes `auxiliary`, which has its own worker.
   - |-
     apiVersion: keda.sh/v1alpha1
     kind: ScaledObject
@@ -297,8 +312,133 @@ extraDeploy:
               SELECT count(*) FROM good_jobs
               WHERE finished_at IS NULL
               AND COALESCE(scheduled_at, created_at) <= now()
+              AND queue_name <> 'auxiliary'
           authenticationRef:
             name: {{ include "hyrax.fullname" . }}-good-job-db
+  # One auxiliary worker per auxiliary job queued or running, 0 when idle.
+  - |-
+    apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    metadata:
+      name: {{ include "hyrax.fullname" . }}-auxiliary-worker
+    spec:
+      scaleTargetRef:
+        name: {{ include "hyrax.fullname" . }}-auxiliary-worker
+      minReplicaCount: 0
+      maxReplicaCount: {{ .Values.knapsack.scaling.auxiliaryWorker.maxReplicas }}
+      pollingInterval: 30
+      cooldownPeriod: 600
+      advanced:
+        horizontalPodAutoscalerConfig:
+          behavior:
+            scaleDown:
+              stabilizationWindowSeconds: 600
+              policies:
+                - type: Pods
+                  value: 1
+                  periodSeconds: 300
+      triggers:
+        - type: postgresql
+          metadata:
+            host: {{ .Values.externalPostgresql.host }}
+            port: "5432"
+            userName: {{ .Values.externalPostgresql.username }}
+            dbName: {{ .Values.externalPostgresql.database }}
+            sslmode: require
+            targetQueryValue: "1"
+            query: >-
+              SELECT count(*) FROM good_jobs
+              WHERE finished_at IS NULL
+              AND COALESCE(scheduled_at, created_at) <= now()
+              AND queue_name = 'auxiliary'
+          authenticationRef:
+            name: {{ include "hyrax.fullname" . }}-good-job-db
+  # Read by the main worker through worker.extraEnvFrom in each environment's values.
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: '{{ include "hyrax.fullname" . }}-worker-queues'
+    data:
+      GOOD_JOB_QUEUES: "-auxiliary"
+  # No replicas: KEDA owns the count.
+  - |-
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: {{ include "hyrax.fullname" . }}-auxiliary-worker
+      labels:
+        {{- include "hyrax.labels" . | nindent 4 }}
+    spec:
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: hyrax-auxiliary-worker
+          app.kubernetes.io/instance: {{ .Release.Name }}
+      template:
+        metadata:
+          annotations:
+            {{- with .Values.podAnnotations }}
+            {{- toYaml . | nindent 8 }}
+            {{- end }}
+            # A transcode can run for hours; cluster-autoscaler would give it 10 minutes.
+            cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+          labels:
+            app.kubernetes.io/name: hyrax-auxiliary-worker
+            app.kubernetes.io/instance: {{ .Release.Name }}
+        spec:
+          terminationGracePeriodSeconds: {{ .Values.workerAuxiliary.terminationGracePeriodSeconds }}
+          initContainers:
+            - name: service-wait
+              image: "{{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag | default .Chart.AppVersion }}"
+              imagePullPolicy: {{ .Values.worker.image.pullPolicy }}
+              envFrom:
+                - configMapRef:
+                    name: {{ include "hyrax.fullname" . }}-env
+                - secretRef:
+                    name: {{ include "hyrax.fullname" . }}
+              env:
+                {{- include "hyrax.tplvalues.render" (dict "value" .Values.extraEnvVars "context" .) | nindent 12 }}
+              command:
+                - sh
+                - -c
+                - service-wait.sh "${DOLLAR}REDIS_HOST:6379"
+          serviceAccountName: {{ include "hyrax.serviceAccountName" . }}
+          securityContext:
+            {{- toYaml .Values.worker.podSecurityContext | nindent 8 }}
+          containers:
+            - name: {{ .Chart.Name }}-auxiliary-worker
+              image: "{{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag | default .Chart.AppVersion }}"
+              imagePullPolicy: {{ .Values.worker.image.pullPolicy }}
+              envFrom:
+                - configMapRef:
+                    name: {{ include "hyrax.fullname" . }}-env
+                - secretRef:
+                    name: {{ include "hyrax.fullname" . }}
+                - secretRef:
+                    name: {{ .Values.solrExistingSecret }}
+              env:
+                {{- include "hyrax.tplvalues.render" (dict "value" .Values.extraEnvVars "context" .) | nindent 12 }}
+                - name: GOOD_JOB_QUEUES
+                  value: "auxiliary:1"
+              volumeMounts:
+                - name: derivatives
+                  mountPath: /app/samvera/derivatives
+                - name: uploads
+                  subPath: file_cache
+                  mountPath: /app/samvera/file_cache
+                - name: uploads
+                  subPath: uploads
+                  mountPath: /app/samvera/uploads
+                {{- toYaml .Values.worker.extraVolumeMounts | nindent 12 }}
+              resources:
+                {{- toYaml .Values.workerAuxiliary.resources | nindent 12 }}
+          volumes:
+            - name: derivatives
+              persistentVolumeClaim:
+                claimName: {{ include "hyrax.fullname" . }}-derivatives
+            - name: uploads
+              persistentVolumeClaim:
+                claimName: {{ include "hyrax.fullname" . }}-uploads
+            {{- toYaml .Values.worker.extraVolumes | nindent 8 }}
 
 embargoRelease:
   enabled: false

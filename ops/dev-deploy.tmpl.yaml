@@ -71,6 +71,10 @@ ingress:
       secretName: tufts-knapsack-dev-tls
 
 worker:
+  # GOOD_JOB_QUEUES=-auxiliary; kept out of extraEnvVars so the auxiliary worker can set its own.
+  extraEnvFrom:
+    - configMapRef:
+        name: tufts-knapsack-dev-hyrax-worker-queues
   resources:
     limits:
       memory: "6Gi"
