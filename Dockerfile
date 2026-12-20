@@ -33,7 +33,8 @@ RUN RAILS_ENV=production SECRET_KEY_BASE=$(bin/rails secret) DB_ADAPTER=nulldb D
 CMD ["./bin/web"]
 
 FROM hyku-web AS hyku-worker
-CMD ["./bin/worker"]
+# OVERRIDE Hyku bin/worker; see /app/samvera/bin/worker.
+CMD ["/app/samvera/bin/worker"]
 
 FROM nginx/nginx-unprivileged:$NGINX_VERSION AS hyku-nginx
 COPY --chown=101:101 --from=hyku-web /app/samvera/hyrax-webapp/public/assets /app/samvera/hyrax-webapp/public/assets

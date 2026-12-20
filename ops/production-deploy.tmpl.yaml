@@ -16,6 +16,9 @@ knapsack:
     port: 587
     userName: apikey
     starttls: true
+  scaling:
+    worker:
+      maxReplicas: 4
   # Traces to the SigNoz agent on the pod's own node; SigNoz itself runs on another cluster.
   extraEnvVars:
     - name: HOST_IP
