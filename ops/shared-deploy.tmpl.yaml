@@ -335,3 +335,8 @@ nginx:
     real_ip_header X-Forwarded-For;
     real_ip_recursive on;
   accessLogFormat: loki
+  extraServerBlockConfig: |-
+    # Metrics are for in-cluster scraping, which goes straight to the pods.
+    location ^~ /monitoring {
+        return 404;
+    }

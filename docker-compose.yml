@@ -199,7 +199,7 @@ services:
     extends:
       file: hyrax-webapp/docker-compose.yml
       service: redis
-    image: redis:7.0
+    image: docker.io/valkey/valkey:8.1.12-trixie
 
   chrome:
     extends:
