@@ -3,6 +3,12 @@
 require 'rails_helper'
 
 RSpec.describe HykuKnapsack::Engine do
+  it 'serves metrics ahead of cookies, sessions and tenant lookup' do
+    names = Rails.application.middleware.map(&:name)
+
+    expect(names.index('HykuKnapsack::MonitoringMiddleware')).to be < names.index('ActionDispatch::Cookies')
+  end
+
   describe 'static assets' do
     let(:static_roots) { statics.map { |static| static.args.first } }
     let(:statics) { Rails.application.middleware.select { |middleware| middleware.name == 'ActionDispatch::Static' } }
