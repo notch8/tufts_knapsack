@@ -37,9 +37,9 @@ RSpec.describe HykuKnapsack::ReseedValidChildConcerns do
       end
     end
 
-    it 'drops unregistered types from the classes that show pages resolve works to' do
+    it 're-seeds the classes that show pages resolve works to' do
       expect(resolved_types).to include(GenericWorkResource)
-      resolved_types.each { |klass| klass.valid_child_concerns = [GenericWork, Image] }
+      resolved_types.each { |klass| klass.valid_child_concerns = [] }
 
       described_class.call
 

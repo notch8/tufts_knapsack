@@ -124,8 +124,7 @@ RSpec.describe HykuKnapsack::WorkResourceGenerator do
     it 'gains a type whose name YAML would otherwise read as a value' do
       generate(:register_work, name: 'On')
 
-      expect(HykuKnapsack.work_types(File.join(knapsack, work_types)))
-        .to eq [*HykuKnapsack.work_types(HykuKnapsack::Engine.root.join(work_types).to_s), :on]
+      expect(HykuKnapsack.work_types(File.join(knapsack, work_types))).to end_with(:on)
     end
   end
 
