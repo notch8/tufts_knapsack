@@ -41,7 +41,7 @@ RSpec.describe 'knapsack local authorities', type: :request, singletenant: true 
 
     # The suite seeds every vocabulary into the database before it starts, and Hyku
     # serves a seeded vocabulary from there instead of from its file.
-    before { Qa::LocalAuthority.where(name:).destroy_all if defined?(Qa::LocalAuthority) }
+    before { Qa::LocalAuthority.where(name:).destroy_all }
 
     it "is what seeding loads" do
       skip 'this Hyku serves vocabularies from their files only' unless defined?(LocalVocabularyService)
