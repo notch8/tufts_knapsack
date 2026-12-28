@@ -114,6 +114,11 @@ extraEnvVars: |-
     value: "false"
   - name: DISABLE_ANALYTICS_FEATURES
     value: "false"
+  {{- if .Values.knapsack.iiifHost }}
+  # Turns on iiif_print's external image server; the URL is unused, each tenant's own host serves /iiif. FileSets indexed without it need a reindex.
+  - name: EXTERNAL_IIIF_URL
+    value: "https://{{ .Values.knapsack.iiifHost }}"
+  {{- end }}
   {{- with .Values.knapsack.goodJobMaxThreads }}
   - name: GOOD_JOB_MAX_THREADS
     value: {{ . | quote }}
@@ -278,13 +283,28 @@ solrExistingSecret: tufts-knapsack-env
 nginx:
   enabled: true
   # The chart's default also mounts the uploads volume over public/assets and public/uv, hiding the assets built into the nginx image.
-  extraVolumeMounts:
+  extraVolumeMounts: |-
     - name: uploads
       mountPath: /app/samvera/hyrax-webapp/public/system
       subPath: public-system
     - name: uploads
       mountPath: /app/samvera/hyrax-webapp/public/uploads
       subPath: public-uploads
+    {{- if .Values.knapsack.iiifHost }}
+    - name: iiif-origin-verify
+      mountPath: /etc/nginx/secrets/iiif-origin-verify.conf
+      subPath: origin-verify.conf
+      readOnly: true
+    {{- end }}
+  extraVolumes: |-
+    - name: uploads
+      persistentVolumeClaim:
+        claimName: '{{ include "hyrax.fullname" . }}-uploads'
+    {{- if .Values.knapsack.iiifHost }}
+    - name: iiif-origin-verify
+      secret:
+        secretName: tufts-knapsack-iiif-origin-verify
+    {{- end }}
   # Balances requests across web pods instead of pinning connections to one (samvera/hyrax#7771, chart 4.2.1+).
   upstream:
     leastConn: true
@@ -305,6 +325,26 @@ nginx:
     log_format loki 'host=${DOLLAR}host ip=${DOLLAR}http_x_forwarded_for remote_user=${DOLLAR}remote_user [${DOLLAR}time_local] '
                       'request="${DOLLAR}request" status=${DOLLAR}status bytes=${DOLLAR}body_bytes_sent '
                       'referer="${DOLLAR}http_referer" agent="${DOLLAR}http_user_agent" request_time=${DOLLAR}request_time upstream_response_time=${DOLLAR}upstream_response_time upstream_response_length=${DOLLAR}upstream_response_length cache_status=${DOLLAR}upstream_cache_status';
+
+    {{- if .Values.knapsack.iiifHost }}
+
+    # Access decisions for /iiif, one per host, visitor and file set.
+    proxy_cache_path /tmp/iiif_auth_cache levels=1:2 keys_zone=iiif_auth_cache:1m max_size=10m inactive=2m use_temp_path=off;
+
+    # A URI with ".." or an encoded character after its identifier is keyed on the whole URI, so it can't reuse another file set's decision.
+    map ${DOLLAR}request_uri ${DOLLAR}iiif_auth_file_set {
+        "~*^/iiif/2/(?<fsid>[\w-]+)%2F[\w-]+(?:%2Fv-\d+)?/(?!.*(?:\.\.|%))"  ${DOLLAR}fsid;
+        default  ${DOLLAR}request_uri;
+    }
+
+    # An upstream, so tiles reuse TLS connections to CloudFront.
+    upstream iiif_cloudfront {
+        zone iiif_cloudfront 64k;
+        resolver {{ .Values.nginx.upstream.resolver }};
+        server {{ .Values.knapsack.iiifHost }}:443 resolve;
+        keepalive 32;
+    }
+    {{- end }}
 
     # Cloudflare ips see for refresh
     # https://support.cloudflare.com/hc/en-us/articles/200170786-Restoring-original-visitor-IPs-logging-visitor-IP-addresses
@@ -340,3 +380,55 @@ nginx:
     location ^~ /monitoring {
         return 404;
     }
+    {{- if .Values.knapsack.iiifHost }}
+
+    include /etc/nginx/secrets/iiif-origin-verify.conf;
+
+    # Only nginx may ask Rails for an access decision, through /iiif-auth.
+    location = /check-iiif {
+        return 404;
+    }
+
+    # Images from the serverless-iiif CloudFront distribution (terraform/cloudfront_iiif.tf in notch8-ops), once Rails allows them.
+    location ^~ /iiif/ {
+        auth_request /iiif-auth;
+
+        proxy_ssl_server_name on;
+        proxy_ssl_name        {{ .Values.knapsack.iiifHost }};
+        proxy_set_header      Host             {{ .Values.knapsack.iiifHost }};
+        proxy_set_header      Connection       "";
+        proxy_set_header      X-Forwarded-For  ${DOLLAR}proxy_add_x_forwarded_for;
+        proxy_set_header      X-Forwarded-Host ${DOLLAR}host;
+        proxy_set_header      X-Origin-Verify  ${DOLLAR}iiif_origin_verify_secret;
+
+        # Browsers may keep an image; shared caches may not, since access differs by visitor.
+        proxy_hide_header     Cache-Control;
+        add_header            Cache-Control "private, max-age=3600";
+
+        proxy_pass https://iiif_cloudfront;
+
+        # Separate from tiles because IIIF Auth 2.0 needs info.json readable before sign-in.
+        location ~ /info\.json$ {
+            proxy_pass https://iiif_cloudfront;
+        }
+    }
+
+    location = /iiif-auth {
+        internal;
+        proxy_pass http://rails_app/check-iiif;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Connection "";
+        proxy_set_header Host ${DOLLAR}http_host;
+        proxy_set_header X-Forwarded-For ${DOLLAR}proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Origin-URI ${DOLLAR}request_uri;
+
+        proxy_cache          iiif_auth_cache;
+        # Every credential Rails accepts must be in this key. _hyku_iiif_auth is the cookie planned for IIIF Auth 2.0 viewers on other sites.
+        proxy_cache_key      "${DOLLAR}host|${DOLLAR}http_authorization|${DOLLAR}cookie__hyku_session|${DOLLAR}cookie__hyku_iiif_auth|${DOLLAR}iiif_auth_file_set";
+        proxy_cache_valid    200 401 403 20s;
+        proxy_cache_lock     on;
+        proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    }
+    {{- end }}

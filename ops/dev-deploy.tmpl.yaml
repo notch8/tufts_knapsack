@@ -4,6 +4,7 @@
 knapsack:
   environment: dev
   host: tufts-knapsack-dev.notch8.cloud
+  iiifHost: iiif-tufts-dev.notch8.cloud
   contactEmail: support@notch8.com
   initialAdminEmail: admin@example.com
   repositoryS3Bucket: tufts-staging-repository-dev-559021623471
